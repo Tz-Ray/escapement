@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two landings on Mars, one storm</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: #f6f4f1; --surface: #ffffff; --ink: #191919; --quiet: #5f5b57; --line: #dcd7d1;
+    --fault: #dc3c3d; --stuck: #fbb315; --stuck-edge: #8a5c00; --accent: #b4532a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #121110; --surface: #1c1a19; --ink: #efefef; --quiet: #a5a09b; --line: #3a3633;
+      --fault: #ee6a6b; --stuck: #fbb315; --stuck-edge: #fbb315; --accent: #e98a5e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 28px 16px 40px; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 8px; }
+  p { margin: 0 0 14px; max-width: 72ch; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 18px 0; position: sticky; top: 0; z-index: 1; background: var(--page); padding: 8px 0; }
+  .controls input[type=range] { flex: 1 1 240px; accent-color: var(--accent); min-width: 160px; }
+  button, select { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 14px; }
+  button { min-width: 5.5em; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .clock { font-variant-numeric: tabular-nums; min-width: 4.5em; }
+  .flights { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 20px; }
+  .flight { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; min-width: 0;
+    display: grid; grid-template-rows: subgrid; grid-row: span 5; gap: 0; }
+  .flight h2 { font-size: 1.05rem; margin: 0; padding: 12px 14px 2px; }
+  .flight .what { color: var(--quiet); font-size: .9rem; padding: 0 14px 10px; margin: 0; }
+  canvas { display: block; width: 100%; aspect-ratio: 4 / 3; }
+  dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 8px; margin: 0; padding: 12px 14px; }
+  dt { color: var(--quiet); font-size: .8rem; }
+  dd { margin: 0; font-size: 1.1rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .strip { padding: 0 14px 12px; }
+  .strip svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .strip text { fill: var(--quiet); font-size: 12px; }
+  .key { display: flex; gap: 16px; color: var(--quiet); font-size: .85rem; margin: 0 0 6px; }
+  .key svg { width: 12px; height: 12px; display: inline-block; vertical-align: -1px; margin-right: 5px; }
+  details { margin-top: 24px; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 8px; }
+  th, td { text-align: right; padding: 4px 12px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Two landings on Mars, one storm</h1>
+  <p id="intro"></p>
+  <div class="controls">
+    <button id="play" type="button">Play</button>
+    <input id="time" type="range" min="0" value="0" step="1" aria-label="Time in the flight">
+    <span class="clock" id="clock">0.0 s</span>
+    <label>Speed <select id="speed"><option value="1">1×</option><option value="3" selected>3×</option><option value="10">10×</option></select></label>
+  </div>
+  <div class="flights" id="flights"></div>
+  <details>
+    <summary>The same as a table</summary>
+    <div class="scroll"><table id="table"></table></div>
+  </details>
+</main>
+<script>
+"use strict";
+/* Filled in by replay.py: {seed, rate, tasks, flights: [{name, what, outcome, hits, rows: [[ms, x, y, vx, vy, tilt, thrust, hits, faults..., stuck...]]}]} */
+const DATA = /*DATA*/null;
+
+const SVG = "http://www.w3.org/2000/svg";
+const element = (name, attributes = {}, text) => {
+  const e = name.startsWith("svg:") ? document.createElementNS(SVG, name.slice(4)) : document.createElement(name);
+  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+};
+const number = (x, digits = 0) => x.toLocaleString("en", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+
+const N = DATA.tasks.length, FAULTS = 8, STUCK = 8 + N;
+const end = Math.max(...DATA.flights.map(f => f.rows.at(-1)[0]));
+
+document.getElementById("intro").textContent =
+  `The same lander, the same wind, and the same radiation: ${number(DATA.rate)} random bits a second flip somewhere in the ${number(DATA.memory / 1024, 1)} KB of memory and saved registers of its tasks. ` +
+  `Every number here comes from the real kernel and flight software, running in an emulated RISC-V machine.`;
+
+/* Events: when a count goes up between two reports, something happened in between. */
+function events(flight) {
+  const found = [];
+  let before = new Array(8 + 2 * N).fill(0);
+  for (const row of flight.rows) {
+    for (let t = 0; t < N; t++)
+      for (const [kind, at] of [["fault", FAULTS], ["stuck", STUCK]])
+        if (row[at + t] > before[at + t]) found.push({ ms: row[0], task: t, kind, n: row[at + t] - before[at + t] });
+    before = row;
+  }
+  return found;
+}
+
+const mark = (kind, x, y, r = 4) => kind === "fault"
+  ? element("svg:path", { d: `M${x - r} ${y - r}L${x + r} ${y + r}M${x - r} ${y + r}L${x + r} ${y - r}`, stroke: "var(--fault)", "stroke-width": 2, fill: "none" })
+  : element("svg:rect", { x: x - r + .5, y: y - r + .5, width: 2 * r - 1, height: 2 * r - 1, fill: "var(--stuck)", stroke: "var(--stuck-edge)" });
+
+const LEFT = 78, WIDTH = 520, ROW = 18, TOP = 6;
+const place = ms => LEFT + (WIDTH - LEFT - 6) * ms / end;
+
+function strip(flight) {
+  const height = TOP + N * ROW + 20;
+  const svg = element("svg:svg", { viewBox: `0 0 ${WIDTH} ${height}`, role: "img", "aria-label": `When tasks of this lander failed or got stuck` });
+  DATA.tasks.forEach((name, t) => {
+    const y = TOP + t * ROW + ROW / 2;
+    svg.append(element("svg:text", { x: 0, y: y + 4 }, name));
+    svg.append(element("svg:line", { x1: LEFT, x2: WIDTH - 6, y1: y, y2: y, stroke: "var(--line)" }));
+  });
+  for (let s = 0; s <= end / 1000; s += 10)
+    svg.append(element("svg:text", { x: place(s * 1000), y: height - 4, "text-anchor": "middle" }, s === 0 ? "0 s" : String(s)));
+  for (const e of events(flight)) {
+    const g = element("svg:g");
+    g.append(element("svg:title", {}, `${DATA.tasks[e.task]} ${e.kind === "fault" ? "failed" : "got stuck"} ${e.n > 1 ? e.n + " times " : ""}at ${number(e.ms / 1000, 1)} s`));
+    const x = place(e.ms), y = TOP + e.task * ROW + ROW / 2;
+    g.append(element("svg:rect", { x: x - 8, y: y - 8, width: 16, height: 16, fill: "transparent" }), mark(e.kind, x, y));
+    svg.append(g);
+  }
+  const last = flight.rows.at(-1)[0];
+  if (last < end) /* after the end of this flight there is nothing to see */
+    svg.append(element("svg:line", { x1: place(last), x2: place(last), y1: TOP, y2: TOP + N * ROW, stroke: "var(--quiet)", "stroke-dasharray": "2 3" }));
+  const hand = element("svg:line", { y1: TOP - 4, y2: TOP + N * ROW + 2, stroke: "var(--accent)", "stroke-width": 2 });
+  svg.append(hand);
+  return { svg, move: ms => { hand.setAttribute("x1", place(ms)); hand.setAttribute("x2", place(ms)); } };
+}
+
+/* Between two reports the craft moves evenly. */
+function at(flight, ms) {
+  const rows = flight.rows;
+  let low = 0, high = rows.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >> 1;
+    if (rows[middle][0] <= ms) low = middle; else high = middle - 1;
+  }
+  const a = rows[low], b = rows[Math.min(low + 1, rows.length - 1)];
+  const part = b[0] > a[0] ? Math.min(1, Math.max(0, (ms - a[0]) / (b[0] - a[0]))) : 0;
+  const v = a.map((x, i) => i < 7 ? x + (b[i] - x) * part : x);
+  return { over: ms >= rows.at(-1)[0], x: v[1], y: Math.max(0, v[2]), vx: v[3], vy: v[4], tilt: v[5], thrust: v[6], hits: v[7] };
+}
+
+function draw(canvas, flight, ms) {
+  const ratio = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+  }
+  const c = canvas.getContext("2d"), s = at(flight, ms);
+  c.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const sky = c.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, "#3c2320"); sky.addColorStop(.6, "#8e5238"); sky.addColorStop(1, "#d39a6b");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, w, h);
+
+  const ground = h * .87, seen = Math.max(42, s.y * 1.3 + 14), scale = ground / seen;
+  const reach = w / scale, camera = Math.sign(s.x) * Math.max(0, Math.abs(s.x) - reach * .3);
+  const sx = x => w / 2 + (x - camera) * scale, sy = y => ground - y * scale;
+
+  for (const [far, color, tall] of [[.15, "#7d4631", .13], [.4, "#693826", .07]]) {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(0, ground);
+    for (let px = 0; px < w + 6; px += 6) {
+      const u = px / w * 7 + camera * far * scale / w + far * 40;
+      c.lineTo(px, ground - h * tall * (.55 + .3 * Math.sin(u * 1.3) + .15 * Math.sin(u * 3.1 + 1)));
+    }
+    c.lineTo(w + 6, ground);
+    c.fill();
+  }
+  c.fillStyle = "#4f2719";
+  c.fillRect(0, ground, w, h - ground);
+  c.fillStyle = "#f3dfc8"; /* the site, 40 m wide */
+  c.fillRect(sx(-20), ground, 40 * scale, Math.max(2, .4 * scale));
+
+  /* The way it came */
+  c.strokeStyle = "rgba(255, 240, 220, .55)";
+  c.setLineDash([3, 5]);
+  c.beginPath();
+  for (const row of flight.rows) {
+    if (row[0] > ms) break;
+    c.lineTo(sx(row[1]), sy(Math.max(0, row[2])));
+  }
+  c.stroke();
+  c.setLineDash([]);
+
+  const size = Math.max(4 * scale, 15), crashed = s.over && flight.outcome !== "landed";
+  c.save();
+  c.translate(sx(s.x), sy(s.y) - (crashed ? 0 : size * .5));
+  if (crashed && flight.outcome === "crashed") {
+    for (let i = 0; i < 26; i++) {
+      const a = i * 2.4, r = size * (.3 + (i * 37 % 19) / 9);
+      c.fillStyle = ["#2b1a14", "#5d3524", "#c4562a", "#f0a04b"][i % 4];
+      c.beginPath();
+      c.arc(Math.cos(a) * r, -Math.abs(Math.sin(a)) * r * .8, size * (.12 + (i * 13 % 7) / 24), 0, 7);
+      c.fill();
+    }
+  } else {
+    c.rotate(s.tilt);
+    if (!s.over) {
+      const flame = size * (.25 + s.thrust * .17) * (.9 + .1 * Math.sin(ms * .7));
+      const fire = c.createLinearGradient(0, size * .2, 0, size * .2 + flame);
+      fire.addColorStop(0, "#fff3c9"); fire.addColorStop(.4, "#ffb04a"); fire.addColorStop(1, "rgba(230, 90, 30, 0)");
+      c.fillStyle = fire;
+      c.beginPath();
+      c.moveTo(-size * .13, size * .2);
+      c.lineTo(size * .13, size * .2);
+      c.lineTo(0, size * .2 + flame);
+      c.fill();
+    }
+    c.strokeStyle = "#e8e4de";
+    c.lineWidth = Math.max(1.5, size * .06);
+    c.beginPath();
+    for (const side of [-1, 1]) {
+      c.moveTo(side * size * .28, size * .05);
+      c.lineTo(side * size * .5, size * .47);
+      c.moveTo(side * size * .38, size * .48);
+      c.lineTo(side * size * .62, size * .48);
+    }
+    c.stroke();
+    c.fillStyle = "#d9d4cc";
+    c.fillRect(-size * .36, -size * .16, size * .72, size * .34);
+    c.fillStyle = "#c89a3c";
+    c.fillRect(-size * .24, -size * .42, size * .48, size * .28);
+  }
+  c.restore();
+
+  if (s.over) {
+    const v = Math.hypot(s.vx, s.vy);
+    const text = flight.outcome === "landed" ? `Landed at ${number(v, 1)} m/s` : flight.outcome === "crashed" ? `Crashed at ${number(v)} m/s` : "Lost";
+    c.font = "600 22px system-ui, sans-serif";
+    c.textAlign = "center";
+    c.fillStyle = "rgba(30, 15, 10, .72)";
+    const wide = c.measureText(text).width + 28;
+    c.fillRect((w - wide) / 2, h * .12, wide, 40);
+    c.fillStyle = "#fff";
+    c.fillText(text, w / 2, h * .12 + 28);
+  }
+  return s;
+}
+
+const views = DATA.flights.map(flight => {
+  const box = element("section", { class: "flight" });
+  box.append(element("h2", {}, flight.name), element("p", { class: "what" }, flight.what));
+  const canvas = element("canvas", { role: "img", "aria-label": `Picture of the landing: ${flight.name}, ${flight.outcome}` });
+  const list = element("dl"), values = {};
+  for (const name of ["Height", "Speed", "Tilt", "Bits flipped"]) {
+    const pair = element("div");
+    pair.append(element("dt", {}, name), values[name] = element("dd"));
+    list.append(pair);
+  }
+  const under = element("div", { class: "strip" }), key = element("p", { class: "key" });
+  for (const [kind, text] of [["fault", "a task failed"], ["stuck", "a task got stuck"]]) {
+    const item = element("span"), icon = element("svg:svg", { viewBox: "0 0 12 12", "aria-hidden": "true" });
+    icon.append(mark(kind, 6, 6));
+    item.append(icon, text);
+    key.append(item);
+  }
+  const marks = strip(flight);
+  under.append(key, marks.svg);
+  box.append(canvas, list, under);
+  document.getElementById("flights").append(box);
+  return ms => {
+    const s = draw(canvas, flight, ms);
+    marks.move(ms);
+    values.Height.textContent = `${number(s.y)} m`;
+    values.Speed.textContent = `${number(Math.hypot(s.vx, s.vy), 1)} m/s`;
+    values.Tilt.textContent = `${number(s.tilt * 180 / Math.PI)}°`;
+    values["Bits flipped"].textContent = number(s.hits);
+  };
+});
+
+/* The table */
+{
+  const table = document.getElementById("table"), head = element("tr");
+  head.append(element("th", { scope: "col" }, "Task"));
+  for (const f of DATA.flights) for (const what of ["failed", "stuck"]) head.append(element("th", { scope: "col" }, `${f.name}: ${what}`));
+  table.append(head);
+  DATA.tasks.forEach((name, t) => {
+    const row = element("tr");
+    row.append(element("th", { scope: "row" }, name));
+    for (const f of DATA.flights) for (const from of [FAULTS, STUCK]) row.append(element("td", {}, String(f.rows.at(-1)[from + t])));
+    table.append(row);
+  });
+}
+
+/* Time */
+const slider = document.getElementById("time"), clock = document.getElementById("clock"), play = document.getElementById("play");
+slider.max = end;
+let now = 0, last = null;
+function show() {
+  for (const view of views) view(now);
+  slider.value = now;
+  clock.textContent = `${number(now / 1000, 1)} s`;
+}
+function step(stamp) {
+  if (last === null) return;
+  now = Math.min(end, now + (stamp - last) * Number(document.getElementById("speed").value));
+  last = stamp;
+  show();
+  if (now >= end) stop(); else requestAnimationFrame(step);
+}
+function stop() { last = null; play.textContent = now >= end ? "Again" : "Play"; }
+function start() {
+  if (now >= end) now = 0;
+  play.textContent = "Pause";
+  last = performance.now();
+  requestAnimationFrame(step);
+}
+play.addEventListener("click", () => last === null ? start() : stop());
+slider.addEventListener("input", () => { now = Number(slider.value); show(); });
+addEventListener("resize", show);
+show();
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches) start();
+</script>
+</body>
+</html>

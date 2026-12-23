@@ -1,0 +1,46 @@
+# Changes to kernel/escapement.c that nothing can notice, for mutate.py. Each has the change as mutate.py prints it, and why.
+
+next -> previous: if (next == t) {
+A task is alone in a ring if its next one is itself, and then so is its previous one. In a larger ring neither is.
+
+removed: k->task[t].next = k->task[t].previous = ESC_NONE;
+The neighbours of a task that is in no ring are not read: ring_append() writes them before anyone does. Clearing them only
+makes equal situations equal in memory, so that the explorer has fewer to look at.
+
+next -> previous: k->task[t].next = k->task[t].previous = ESC_NONE;
+As above: these are not read before they are written again.
+
+previous -> next: k->task[t].next = k->task[t].previous = ESC_NONE;
+As above.
+
+ESC_NONE -> 0: k->task[t].next = k->task[t].previous = ESC_NONE;
+As above.
+
+removed: task->delay = 0;
+The delay of a task without a timer is not read: timer_start() writes it first.
+
+removed: task->earlier = task->later = ESC_NONE;
+The same is true for its neighbours among the timers. What they still say makes equal situations differ in memory, so there
+are more states than mutate.py searches.
+
+later -> earlier: task->earlier = task->later = ESC_NONE;
+As above.
+
+earlier -> later: task->earlier = task->later = ESC_NONE;
+As above.
+
+ESC_NONE -> 0: task->earlier = task->later = ESC_NONE;
+As above.
+
+> -> >=: if (first != ESC_NONE && k->task[first].priority > p)
+If the two are equal, p gets the value it has.
+
+ESC_NONE -> 0: t = k->task[t].state == ESC_LOCKING ? k->lock[k->task[t].object].owner : ESC_NONE;
+Then settle() goes on with task 0 instead of stopping. Its priority is what it should be already, so nothing changes and it
+stops there.
+
+removed: q->message[q->first] = 0;
+A place in a queue behind its last message is not read before put() writes it.
+
+ESC_NONE -> 0: uint8_t owner = k->task[t].state == ESC_LOCKING ? k->lock[k->task[t].object].owner : ESC_NONE;
+In esc_stop() and in esc_advance(): settle() gets task 0 instead of none, finds its priority right, and stops.

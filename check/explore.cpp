@@ -115,10 +115,15 @@ esc_kernel step(const esc_kernel &before, const Spec &expected_before, Event e, 
         require(now == spec, "the kernel and the specification are in different states");
     }
     check(k, now);
+    require(esc_until_timer(&k) == (now.timers.size == 0 ? ESC_FOREVER : now.timers.begin()->left), "the next timer is not due when the kernel says");
     // What the port does when it resumes a task.
-    enum esc_result result;
-    std::uint32_t message;
-    esc_collect(&k, &result, &message);
+    const Spec::Task *me = k.running == ESC_NONE ? nullptr : &now.task[k.running];
+    Answer told;
+    bool collected = esc_collect(&k, &told.result, &told.message);
+    require(collected == (me && me->woken), "the kernel does not know whether a resumed task has waited");
+    if (collected) require(told == Answer{me->result, me->message}, "a task that has waited is told something else than the result");
+    now.collect();
+    require(view(k) == now, "a result is still there after it was collected");
     return k;
 }
 

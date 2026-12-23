@@ -1,5 +1,6 @@
 # make            all images for both machines, and the programs for the host
 # make check      explorer, catalogue, tests in QEMU, and conformance of the kernel there with the explored one
+# make lander     the demonstration: a landing on Mars through radiation, see demo/lander/README.md
 # make mutants    are the tests any good? They have to notice each of a list of faults put into the port and the kernel
 #
 # QEMU and the linker for RISC-V are looked for in ~/.cache/escapement, where tools/fetch.sh puts them, and then in the PATH.
@@ -29,10 +30,10 @@ TESTS = $(patsubst tests/qemu/%.c,%,$(wildcard tests/qemu/*.c))
 # so that tasks get into each other's way often.
 SMALL = -DESC_TASKS=6 -DESC_LOCKS=4 -DESC_SEMAPHORES=2 -DESC_QUEUES=2 -DESC_QUEUE_LENGTH=3 -DESC_PRIORITIES=8
 
-.PHONY: all images check check-explorer check-catalogue check-stack check-qemu check-conformance mutants
+.PHONY: all images lander check check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-lander mutants mutants-kernel
 all: images $(BUILD)/host/conformance $(BUILD)/host/explore
 
-check: check-explorer check-catalogue check-stack check-qemu check-conformance
+check: check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance
 
 # For machine $(1) and object directory $(2), in which everything is compiled with the flags $(3): objects that end in $(4) from
 # sources $(5). What runs with the kernel's rights is called *.kernel.o, and link.ld keeps it apart.
@@ -53,6 +54,12 @@ $(BUILD)/$(1)/%.elf: $(BUILD)/$(1)/standard/%.o $(patsubst %,$(BUILD)/$(1)/stand
 	$(LD_RISCV) -T port/riscv/link.ld -o $$@ $$(filter %.o,$$^)
 images: $(patsubst %,$(BUILD)/$(1)/%.elf,$(TESTS)) $(BUILD)/$(1)/conformance.elf
 
+$(eval $(call compile,$(1),lander,,.o,demo/lander/%.c))
+$(eval $(call compile,$(1),lander,,.kernel.o,demo/lander/%.c))
+$(BUILD)/$(1)/lander.elf: $(patsubst %,$(BUILD)/$(1)/standard/%.kernel.o,$(KERNEL) clock) $(patsubst %,$(BUILD)/$(1)/standard/%.o,$(USER)) $(patsubst %,$(BUILD)/$(1)/lander/%.o,flight craft control outside.kernel) port/riscv/link.ld
+	$(LD_RISCV) -T port/riscv/link.ld -o $$@ $$(filter %.o,$$^)
+lander: $(BUILD)/$(1)/lander.elf
+
 $(call objects,$(1),small,$(SMALL))
 $(eval $(call compile,$(1),small,$(SMALL),.o,tests/conformance/%.c))
 $(eval $(call compile,$(1),small,$(SMALL),.kernel.o,tests/conformance/%.c))
@@ -60,6 +67,11 @@ $(BUILD)/$(1)/conformance.elf: $(patsubst %,$(BUILD)/$(1)/small/%.kernel.o,$(KER
 	$(LD_RISCV) -T port/riscv/link.ld -o $$@ $$(filter %.o,$$^)
 endef
 $(foreach arch,$(ARCHS),$(eval $(call machine,$(arch))))
+
+lander: $(BUILD)/host/lander
+$(BUILD)/host/lander: $(addprefix demo/lander/,host.c craft.c control.c craft.h control.h fixed.h) Makefile
+	@mkdir -p $(@D)
+	$(CC) -std=c11 -O2 $(WARNINGS) $(filter %.c,$^) -o $@ -lm
 
 $(BUILD)/host/conformance: tests/conformance/host.cpp tests/conformance/script.h check/explore.cpp check/spec.hpp check/view.hpp kernel/escapement.c kernel/escapement.h Makefile
 	@mkdir -p $(@D)
@@ -73,6 +85,19 @@ $(BUILD)/host/explore: check/explore.cpp check/spec.hpp check/view.hpp kernel/es
 	@mkdir -p $(@D)
 	$(CC) -std=c11 -O2 $(WARNINGS) $(EXPLORED) -c kernel/escapement.c -o $@.o
 	$(CXX) -std=c++20 -O2 -Wall -Wextra $(EXPLORED) $< $@.o -o $@ -pthread
+
+# With an address checker: the kernel must not reach beyond its structure.
+$(BUILD)/host/edges: check/edges.c kernel/escapement.c kernel/escapement.h Makefile
+	@mkdir -p $(@D)
+	$(CC) -std=c11 -O1 -g $(WARNINGS) -fsanitize=address,undefined -fno-sanitize-recover=all $(EDGES) -Ikernel check/edges.c kernel/escapement.c -o $@
+
+EDGES = -DESC_TASKS=3 -DESC_LOCKS=2 -DESC_SEMAPHORES=2 -DESC_QUEUES=2 -DESC_QUEUE_LENGTH=2 -DESC_PRIORITIES=4
+
+check-edges: $(BUILD)/host/edges
+	$<
+
+check-analysis:
+	python3 -m unittest discover -q -s analysis -p 'test_*.py'
 
 check-explorer: $(BUILD)/host/explore
 	$< --limit 1 --length 0 --timeouts 0,1,ever --set 1,2,3 --stop --sleep --yield
@@ -89,8 +114,18 @@ check-qemu: images
 check-conformance: images $(BUILD)/host/conformance
 	python3 tests/conformance/run.py --build $(BUILD)
 
+# The lander has to land, and no task may take longer than the analysis says.
+check-lander: lander
+	$(BUILD)/host/lander 2000
+	python3 demo/lander/timing.py --seeds 1 --shifts 6,8
+	python3 demo/lander/radiation.py --flights 4 --rates 0,100 --defences both
+
 mutants: all
 	python3 tests/mutants.py
+
+# Takes an hour or so: 371 small changes to the kernel, each of which edges.c or the explorer has to notice.
+mutants-kernel:
+	python3 check/mutate.py
 
 .SECONDARY:
 -include $(wildcard $(BUILD)/*/*/*.d)

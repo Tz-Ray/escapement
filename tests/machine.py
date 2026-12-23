@@ -19,12 +19,13 @@ def emulator(arch):
     return shutil.which(name) or name
 
 
-def run(arch, image, *, words=(), files=(), given="", limit=60):
+def run(arch, image, *, words=(), files=(), given="", limit=60, shift=0):
     """Returns the exit status, None if it had to be stopped, and what the image wrote to its UART.
 
-    words: (address, value) pairs, and files: (address, path) pairs, put into memory before the start."""
+    words: (address, value) pairs, and files: (address, path) pairs, put into memory before the start.
+    shift: an instruction takes 2 ** shift nanoseconds."""
     command = [emulator(arch), "-M", "virt", "-smp", "1", "-m", "128M", "-bios", "none", "-kernel", image]
-    command += ["-display", "none", "-monitor", "none", "-serial", "stdio", "-icount", "shift=0,sleep=off"]
+    command += ["-display", "none", "-monitor", "none", "-serial", "stdio", "-icount", f"shift={shift},sleep=off"]
     for address, value in words:
         command += ["-device", f"loader,addr={address:#x},data={value:#x},data-len=4"]
     for address, path in files:
