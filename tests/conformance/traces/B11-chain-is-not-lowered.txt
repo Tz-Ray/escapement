@@ -1,0 +1,11 @@
+# A chain is raised but not lowered again (Zephyr, 2026)
+# a priority is not what inheritance makes it
+# event object value timeout
+start 0 1 0
+lock 0 0 0
+start 2 3 0
+lock 1 0 0
+start 3 4 0
+lock 0 0 1
+lock 1 0 255
+tick 0 0 0

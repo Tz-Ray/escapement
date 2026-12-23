@@ -1,0 +1,9 @@
+# Releasing one lock drops the boost that another one still needs (Zephyr, and an older RTEMS model)
+# a priority is not what inheritance makes it
+# event object value timeout
+start 2 3 0
+lock 0 0 0
+lock 1 0 0
+start 3 4 0
+lock 1 0 255
+unlock 0 0 0

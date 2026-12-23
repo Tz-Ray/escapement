@@ -1,0 +1,7 @@
+# No inheritance at all (VxWorks on Mars Pathfinder, 1997)
+# a priority is not what inheritance makes it
+# event object value timeout
+start 0 1 0
+lock 0 0 0
+start 2 3 0
+lock 0 0 255

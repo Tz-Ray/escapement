@@ -1,0 +1,8 @@
+# The boost survives a waiter that was stopped (ThreadX)
+# a priority is not what inheritance makes it
+# event object value timeout
+start 0 1 0
+lock 0 0 0
+start 2 3 0
+lock 0 0 255
+stop 2 0 0

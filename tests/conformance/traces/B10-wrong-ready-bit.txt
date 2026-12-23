@@ -1,0 +1,7 @@
+# The wrong ready bit is cleared when a boost ends (FreeRTOS, ports with a priority bitmap, fixed in 2025)
+# the ready bits do not match the ready lists
+# event object value timeout
+start 0 1 0
+lock 0 0 0
+start 1 2 0
+lock 0 0 1

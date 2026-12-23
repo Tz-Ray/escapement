@@ -1,0 +1,8 @@
+# Setting a priority overwrites an inherited one (Zephyr)
+# a priority is not what inheritance makes it
+# event object value timeout
+start 1 2 0
+lock 0 0 0
+start 2 3 0
+lock 0 0 255
+set-priority 1 1 0

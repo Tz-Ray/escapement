@@ -1,0 +1,5 @@
+# Of tasks with the same priority, the newest runs first (FreeRTOS)
+# the kernel and the specification are in different states
+# event object value timeout
+start 1 1 0
+start 0 1 0

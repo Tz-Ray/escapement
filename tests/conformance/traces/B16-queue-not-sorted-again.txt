@@ -1,0 +1,10 @@
+# A waiting task inherits a priority but keeps its place in the queue (FreeRTOS)
+# the kernel and the specification are in different states
+# event object value timeout
+start 0 1 0
+lock 0 0 0
+take 0 0 255
+start 1 2 0
+take 0 0 255
+start 2 3 0
+lock 0 0 255
