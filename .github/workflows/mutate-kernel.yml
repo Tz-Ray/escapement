@@ -1,0 +1,17 @@
+name: mutate-kernel
+
+# Changes the kernel in 371 small ways, one at a time, and expects the checks to notice. Started by hand, because it takes long.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: make mutants-kernel

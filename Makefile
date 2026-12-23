@@ -30,7 +30,7 @@ TESTS = $(patsubst tests/qemu/%.c,%,$(wildcard tests/qemu/*.c))
 # so that tasks get into each other's way often.
 SMALL = -DESC_TASKS=6 -DESC_LOCKS=4 -DESC_SEMAPHORES=2 -DESC_QUEUES=2 -DESC_QUEUE_LENGTH=3 -DESC_PRIORITIES=8
 
-.PHONY: all images lander check check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-lander mutants mutants-kernel
+.PHONY: all images lander check check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-lander explore-large mutants mutants-kernel
 all: images $(BUILD)/host/conformance $(BUILD)/host/explore
 
 check: check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance
@@ -101,6 +101,14 @@ check-analysis:
 
 check-explorer: $(BUILD)/host/explore
 	$< --limit 1 --length 0 --timeouts 0,1,ever --set 1,2,3 --stop --sleep --yield
+
+# Four tasks and three locks: 29 779 440 states. Takes 3.5 GB of memory and half an hour or more.
+explore-large: LARGE = -DESC_TASKS=4 -DESC_LOCKS=3 -DESC_SEMAPHORES=1 -DESC_QUEUES=1 -DESC_QUEUE_LENGTH=1 -DESC_PRIORITIES=6
+explore-large:
+	@mkdir -p $(BUILD)/host
+	$(CC) -std=c11 -O2 $(WARNINGS) $(LARGE) -c kernel/escapement.c -o $(BUILD)/host/explore-large.o
+	$(CXX) -std=c++20 -O2 -Wall -Wextra $(LARGE) check/explore.cpp $(BUILD)/host/explore-large.o -o $(BUILD)/host/explore-large -pthread
+	$(BUILD)/host/explore-large --limit 0 --length 0 --timeouts 0,1,ever --set 1,2,4 --stop --most 40000000
 
 check-catalogue:
 	python3 catalogue/run.py

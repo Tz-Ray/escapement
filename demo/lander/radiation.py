@@ -4,7 +4,8 @@
     radiation.py                              a quick look, some minutes
     radiation.py --flights 100 --json radiation.json
 
-Every flight is a run of the whole image in QEMU, and the same seed gives the same flight. Prints how many landed, and between
+Every flight is a run of the whole image in QEMU. The same seed gives the same landing, wind and radiation, and nearly always
+exactly the same flight (see tests/machine.py). Prints how many landed, and between
 which shares the truth is likely to lie (Wilson's interval, 95 %).
 """
 

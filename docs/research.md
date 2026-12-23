@@ -370,7 +370,8 @@ first `mret` to U-mode. An access only partly inside an entry fails.
 
 - `shift=N` makes one instruction take 2^N ns. With `shift=0`, 100 instructions
   pass per `mtime` tick **[inferred]**.
-- Timers expire at an exact instruction count, so runs repeat exactly.
+- Timers expire at an exact instruction count, so runs repeat exactly. (Found later:
+  nearly always. One of six runs of the same landing differed on a busy computer.)
 - `sleep=off` jumps to the next timer when the CPU sleeps in `wfi`.
 - It is **not** cycle accurate: no cache, pipeline or bus model. Report latencies
   as instruction counts, never as hardware timing.

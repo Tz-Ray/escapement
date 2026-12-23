@@ -1,4 +1,7 @@
-"""Runs an image in QEMU. Time in the machine follows the number of instructions, so every run of an image is the same."""
+"""Runs an image in QEMU. Time in the machine follows the number of instructions, not the clock on the wall.
+
+Two runs of an image are nearly always the same, but not quite always: on a busy computer, one of six runs of the same landing
+took an interrupt about one instruction off, and went on a little differently from there."""
 
 import os
 import shutil
