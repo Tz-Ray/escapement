@@ -1,0 +1,19 @@
+A priority set during a boost is forgotten (Zephyr)
+
+The owner of a lock is boosted while its own priority is changed. After the release it has its old one again.
+
+Source: https://github.com/zephyrproject-rtos/zephyr/issues/3814
+Explore: tasks=3 locks=1 -- --timeouts ever --set 1,2,3
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -459,7 +459,8 @@
+     if (task >= ESC_TASKS || priority >= ESC_PRIORITIES || k->task[task].state == ESC_DORMANT)
+         return ESC_INVALID;
+     uint8_t t = (uint8_t)task;
+-    k->task[t].base = (uint8_t)priority;
++    if (k->task[t].priority == k->task[t].base)
++        k->task[t].base = (uint8_t)priority;
+     uint8_t p = deserved(k, t);
+     if (p != k->task[t].priority) {
+         change_priority(k, t, p, false);

@@ -1,0 +1,18 @@
+The boost survives a waiter that was stopped (ThreadX)
+
+As B08, but the waiter is ended by another task and does not time out.
+
+Source: https://github.com/eclipse-threadx/threadx/pull/807
+Explore: tasks=3 locks=2 -- --timeouts ever --stop
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -442,7 +442,7 @@
+     k->task[t].message = 0;
+     k->task[t].result = 0;
+     k->task[t].woken = false;
+-    settle(k, owner);
++    (void)owner;
+     while (k->task[t].held != ESC_NONE) {
+         uint8_t l = k->task[t].held;
+         k->lock[l].orphan = true;

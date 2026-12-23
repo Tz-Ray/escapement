@@ -1,0 +1,18 @@
+Of tasks with the same priority, the newest runs first (FreeRTOS)
+
+Tasks of equal priority should run in the order in which they became ready.
+
+Source: https://www.csa.iisc.ac.in/~deepakd/FreeRTOS/bugs/bugs.pdf
+Explore: tasks=3 locks=1 -- --priorities 1,1,1
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -425,7 +425,7 @@
+         return ESC_INVALID;
+     k->task[task].state = ESC_READY;
+     k->task[task].base = k->task[task].priority = (uint8_t)priority;
+-    ready_insert(k, (uint8_t)task, false);
++    ready_insert(k, (uint8_t)task, true);
+     reschedule(k);
+     return ESC_OK;
+ }

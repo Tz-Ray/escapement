@@ -1,0 +1,19 @@
+No inheritance at all (VxWorks on Mars Pathfinder, 1997)
+
+A mutex inside select() had been created without the inheritance option. A task of medium priority kept its owner from
+running, the most urgent task waited, and the spacecraft reset itself.
+
+Source: https://www.cs.unc.edu/~anderson/teach/comp790/papers/mars_pathfinder_long_version.html
+Explore: tasks=3 locks=1 -- --timeouts ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -205,7 +205,7 @@
+ static void settle(struct esc_kernel *k, uint8_t t)
+ {
+     while (t != ESC_NONE) {
+-        uint8_t p = deserved(k, t);
++        uint8_t p = k->task[t].base;
+         if (p == k->task[t].priority)
+             return;
+         change_priority(k, t, p, true);

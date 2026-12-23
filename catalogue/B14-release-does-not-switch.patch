@@ -1,0 +1,18 @@
+A release wakes someone more urgent, who does not run (Zephyr)
+
+The first waiter gets the lock and becomes ready. The task that released it runs on until something else causes a
+switch.
+
+Source: https://github.com/zephyrproject-rtos/zephyr/issues/20802
+Explore: tasks=3 locks=2 -- --timeouts 1,ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -278,7 +278,6 @@
+     k->lock[lock].orphan = false;
+     pass_on(k, (uint8_t)lock);
+     settle(k, me);
+-    reschedule(k);
+     return ESC_OK;
+ }
+ 

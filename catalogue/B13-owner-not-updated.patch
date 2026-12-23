@@ -1,0 +1,25 @@
+The lock still names its last owner after it was passed on (RIOT)
+
+A lock goes straight to the first waiter, but the owner field is not updated. The next one who waits boosts the wrong
+task.
+
+Source: https://github.com/RIOT-OS/RIOT/issues/21268
+Explore: tasks=3 locks=2 -- --timeouts 1,ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -235,12 +235,14 @@
+     while (*link != l)
+         link = &k->lock[*link].next;
+     *link = k->lock[l].next;
++    uint8_t last = k->lock[l].owner;
+     k->lock[l].next = k->lock[l].owner = ESC_NONE;
+ 
+     uint8_t heir = k->lock[l].waiters;
+     if (heir != ESC_NONE) {
+         wake(k, heir, owned(k, l));
+         own(k, heir, l);
++        k->lock[l].owner = last;
+     }
+ }
+ 

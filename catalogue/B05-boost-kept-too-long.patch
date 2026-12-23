@@ -1,0 +1,20 @@
+The boost stays until the last lock is released (FreeRTOS, older RTEMS)
+
+A task gives back the lock that others wanted, but keeps their priority because it still holds another one that nobody
+wants.
+
+Source: https://github.com/FreeRTOS/FreeRTOS/issues/1168, https://lists.rtems.org/pipermail/bugs/2015-September/006134.html
+Explore: tasks=4 locks=2 -- --timeouts ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -277,7 +277,8 @@
+         return ESC_NOT_OWNER;
+     k->lock[lock].orphan = false;
+     pass_on(k, (uint8_t)lock);
+-    settle(k, me);
++    if (k->task[me].held == ESC_NONE)
++        settle(k, me);
+     reschedule(k);
+     return ESC_OK;
+ }

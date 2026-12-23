@@ -1,0 +1,18 @@
+Only the direct owner is boosted (uC/OS-II, ThreadX by default)
+
+The owner of a lock waits for another lock itself. It inherits the priority, but the task it waits for does not.
+
+Source: https://brightfu.github.io/research/certiucos/paper-tr.pdf, https://github.com/eclipse-threadx/threadx/pull/808
+Explore: tasks=4 locks=2 -- --timeouts ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -209,7 +209,7 @@
+         if (p == k->task[t].priority)
+             return;
+         change_priority(k, t, p, true);
+-        t = k->task[t].state == ESC_LOCKING ? k->lock[k->task[t].object].owner : ESC_NONE;
++        t = ESC_NONE;
+     }
+ }
+ 

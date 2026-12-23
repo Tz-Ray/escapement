@@ -1,0 +1,20 @@
+A chain is raised but not lowered again (Zephyr, 2026)
+
+When a waiter at the end of a chain gives up, the first owner is lowered. The owners behind it keep the priority.
+
+Source: https://github.com/zephyrproject-rtos/zephyr/pull/120716
+Explore: tasks=4 locks=2 -- --timeouts 1,ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -208,7 +208,10 @@
+         uint8_t p = deserved(k, t);
+         if (p == k->task[t].priority)
+             return;
++        bool lowered = p < k->task[t].priority;
+         change_priority(k, t, p, true);
++        if (lowered)
++            return;
+         t = k->task[t].state == ESC_LOCKING ? k->lock[k->task[t].object].owner : ESC_NONE;
+     }
+ }

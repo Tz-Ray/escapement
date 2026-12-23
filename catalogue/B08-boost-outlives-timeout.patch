@@ -1,0 +1,19 @@
+The boost survives a waiter that gave up (ThreadX, FreeRTOS, Zephyr)
+
+A task waits for a lock with a timeout and boosts the owner. The time runs out, but the owner keeps the priority until
+it releases the lock.
+
+Source: https://github.com/eclipse-threadx/threadx/pull/807, https://github.com/zephyrproject-rtos/zephyr/commit/2f036e965a8340eadbaddbfa750aa904eeefa916
+Explore: tasks=3 locks=2 -- --timeouts 1,ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -522,7 +522,7 @@
+         uint8_t owner = k->task[t].state == ESC_LOCKING ? k->lock[k->task[t].object].owner : ESC_NONE;
+         k->task[t].message = 0;
+         wake(k, t, slept ? ESC_OK : ESC_TIMEOUT);
+-        settle(k, owner);
++        (void)owner;
+     }
+     if (k->timers != ESC_NONE)
+         k->task[k->timers].delay -= ticks;

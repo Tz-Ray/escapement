@@ -1,0 +1,21 @@
+The wrong ready bit is cleared when a boost ends (FreeRTOS, ports with a priority bitmap, fixed in 2025)
+
+The owner is the only ready task at the inherited priority. When the boost ends, the bit of its new priority is
+cleared and not that of the one it leaves.
+
+Source: https://github.com/FreeRTOS/FreeRTOS-Kernel/issues/1337
+Explore: tasks=3 locks=2 -- --timeouts 1,ever
+
+--- a/kernel/escapement.c
++++ b/kernel/escapement.c
+@@ -186,7 +186,9 @@
+ static void change_priority(struct esc_kernel *k, uint8_t t, uint8_t p, bool in_front)
+ {
+     if (k->task[t].state == ESC_READY) {
+-        ready_remove(k, t);
++        ring_remove(k, &k->ready_list[k->task[t].priority], t);
++        if (k->ready_list[k->task[t].priority] == ESC_NONE)
++            k->ready &= ~(UINT32_C(1) << p);
+         k->task[t].priority = p;
+         ready_insert(k, t, in_front);
+         return;
