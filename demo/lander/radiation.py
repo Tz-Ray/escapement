@@ -26,10 +26,10 @@ DEFENCES = {"none": 0, "restarts": RESTARTS, "renewals": RENEWALS, "both": RESTA
 OUTCOMES = {1: "landed", 2: "crashed", 3: "lost"}
 
 
-def fly(arch, seed, rate, defence):
+def fly(arch, seed, rate, defence, image="lander"):
     """rate: bit flips a second. Returns the numbers of the E line, or None if the machine did not get to the end."""
     words = [(ORDER_AT, seed), (ORDER_AT + 4, round(1e6 / rate) if rate else 0), (ORDER_AT + 8, NO_REPORTS | DEFENCES[defence])]
-    status, output = machine.run(arch, ROOT / f"build/{arch}/lander.elf", words=words, limit=900, shift=6)
+    status, output = machine.run(arch, ROOT / f"build/{arch}/{image}.elf", words=words, limit=900, shift=6)
     last = [line for line in output.splitlines() if line.startswith("E,")]
     if status != 0 or not last:
         return None
@@ -47,6 +47,7 @@ def interval(successes, n, z=1.96):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--arch", choices=machine.ARCHS, default="rv32")
+    parser.add_argument("--image", choices=("lander", "lander-brain"), default="lander", help="lander-brain: a neural network decides")
     parser.add_argument("--flights", type=int, default=10, help="for each rate and defence, with the seeds 1, 2, ...")
     parser.add_argument("--rates", default="1,10,100,1000", help="bit flips a second")
     parser.add_argument("--defences", default=",".join(DEFENCES))
@@ -60,7 +61,7 @@ def main():
     with ThreadPoolExecutor(args.jobs) as pool:
         for rate in rates:
             for defence in defences:
-                flights = list(pool.map(lambda seed: fly(args.arch, seed, rate, defence), range(1, args.flights + 1)))
+                flights = list(pool.map(lambda seed: fly(args.arch, seed, rate, defence, args.image), range(1, args.flights + 1)))
                 broken += flights.count(None)
                 ended = [f for f in flights if f]
                 landed = sum(f["outcome"] == 1 for f in ended)

@@ -1,5 +1,7 @@
 # escapement
 
+**[Watch two landings in the same radiation](https://tz-ray.github.io/escapement/)**
+
 A small real-time operating system for RISC-V, written from the first instruction after reset, and an attempt to find out
 whether it is right instead of hoping so. An escapement is the part of a clock that lets it move only one tooth at a time.
 
@@ -49,8 +51,8 @@ idle. So one event is one function call, and between two events the kernel is a 
 copied, compared and stored. The explorer on the host drives exactly the functions that the trap handler calls. The price is a
 longer wait for whoever is released during a kernel call: about 700 instructions at worst, and that is part of the analysis.
 
-An application is one constant structure that says which memory, locks, semaphores and queues each task may use. No system call
-takes a pointer. [docs/port.md](docs/port.md) describes traps, memory protection and what the calls cost.
+An application is one constant structure that says which memory, locks, semaphores and queues each task may use, and which other
+tasks it may stop. No system call takes a pointer. [docs/port.md](docs/port.md) describes traps, memory protection and what the calls cost.
 
 ## What was checked, and how
 
@@ -60,7 +62,7 @@ takes a pointer. [docs/port.md](docs/port.md) describes traps, memory protection
 | Would the search notice mistakes? | It finds all 14 [known bugs](catalogue/README.md). Of 371 small changes to the kernel, 7 do not compile and 349 are noticed. The other 15 are harmless, each for a [written reason](check/mutants-harmless.txt). `make mutants-kernel` |
 | Is the kernel on the machine the same? | [Conformance](docs/port.md#is-this-the-kernel-that-was-explored): scripts and random walks run on both, and all bytes of the kernel's state agree after each of 40 148 events. `make check-conformance` |
 | Does the port keep its promises? | 13 programs test themselves in QEMU, on rv32 and rv64 and with several seeds: registers, memory protection, timers, restarts, idling. `make check-qemu` |
-| Would these tests notice? | 40 faults put into the port and the kernel, all noticed. `make mutants` |
+| Would these tests notice? | 41 faults put into the port and the kernel, all noticed. `make mutants` |
 | Do deadlines hold? | [Yes](demo/lander/README.md#are-the-times-right), and no task took longer than the analysis allows at any of four speeds. `make check-lander` |
 
 ## What this is not

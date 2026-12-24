@@ -231,19 +231,19 @@ static void system_call(uint8_t me)
         break;
     case ESC_CALL_EXIT: result = esc_stop(k, me); break;
     case ESC_CALL_START:
-        if (may->manager)
+        if (in(may->manages, a))
             result = esc_begin(a, b);
         break;
     case ESC_CALL_STOP:
-        if (may->manager)
+        if (in(may->manages, a))
             result = esc_stop(k, a);
         break;
     case ESC_CALL_SET_PRIORITY:
-        if (may->manager)
+        if (in(may->manages, a))
             result = esc_set_priority(k, a, b);
         break;
     case ESC_CALL_LAST_FAULT:
-        if (may->manager && a < ESC_TASKS) {
+        if (in(may->manages, a) && a < ESC_TASKS) {
             x[A0] = ESC_OK;
             x[A1] = record[a].cause;
             x[A2] = record[a].address;

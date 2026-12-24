@@ -52,7 +52,7 @@ even by one large step, therefore hits something forbidden. Variables outside `E
 use to any task, so the linker script refuses them.
 
 An application is one constant structure, `esc_config` (`user/config.h`): for each task its function, memory, priority, the
-locks, semaphores and queues it may use, and whether it may manage other tasks. The kernel checks at the start that no task
+locks, semaphores and queues it may use, and the tasks it may start and stop. The kernel checks at the start that no task
 gets the kernel's memory or another task's. No system call takes a pointer, so there is none to check. `tests/qemu/uart.c` is a
 short example.
 

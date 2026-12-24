@@ -58,7 +58,10 @@ $(eval $(call compile,$(1),lander,,.o,demo/lander/%.c))
 $(eval $(call compile,$(1),lander,,.kernel.o,demo/lander/%.c))
 $(BUILD)/$(1)/lander.elf: $(patsubst %,$(BUILD)/$(1)/standard/%.kernel.o,$(KERNEL) clock) $(patsubst %,$(BUILD)/$(1)/standard/%.o,$(USER)) $(patsubst %,$(BUILD)/$(1)/lander/%.o,flight craft control outside.kernel) port/riscv/link.ld
 	$(LD_RISCV) -T port/riscv/link.ld -o $$@ $$(filter %.o,$$^)
-lander: $(BUILD)/$(1)/lander.elf
+$(eval $(call compile,$(1),lander-brain,-DBRAIN,.o,demo/lander/%.c))
+$(BUILD)/$(1)/lander-brain.elf: $(patsubst %,$(BUILD)/$(1)/standard/%.kernel.o,$(KERNEL) clock) $(patsubst %,$(BUILD)/$(1)/standard/%.o,$(USER)) $(patsubst %,$(BUILD)/$(1)/lander-brain/%.o,flight brain pilot) $(patsubst %,$(BUILD)/$(1)/lander/%.o,craft control outside.kernel) port/riscv/link.ld
+	$(LD_RISCV) -T port/riscv/link.ld -o $$@ $$(filter %.o,$$^)
+lander: $(BUILD)/$(1)/lander.elf $(BUILD)/$(1)/lander-brain.elf
 
 $(call objects,$(1),small,$(SMALL))
 $(eval $(call compile,$(1),small,$(SMALL),.o,tests/conformance/%.c))
@@ -127,6 +130,8 @@ check-lander: lander
 	$(BUILD)/host/lander 2000
 	python3 demo/lander/timing.py --seeds 1 --shifts 6,8
 	python3 demo/lander/radiation.py --flights 4 --rates 0,100 --defences both
+	python3 demo/lander/timing.py --image lander-brain --seeds 1 --shifts 6
+	python3 demo/lander/radiation.py --image lander-brain --flights 4 --rates 0,100 --defences both
 
 mutants: all
 	python3 tests/mutants.py

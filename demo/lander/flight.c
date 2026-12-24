@@ -237,16 +237,28 @@ static void run_estimator(uint32_t restarts)
     }
 }
 
+/* Either formulas decide, or a neural network. Its weights are in the memory of the task, where radiation reaches them, for as
+ * long as the task runs: with renewals, for one round. */
+#ifdef BRAIN
+#include "brain.h"
+ESC_MEMORY(guidance, 1024, struct brain);
+#define REMEMBER() (guidance.data = learned)
+#define GUIDE(command, state) decide(command, state, &guidance.data)
+#else
 ESC_MEMORY(guidance, 1024, struct {});
+#define REMEMBER() ((void)0)
+#define GUIDE(command, state) guide(command, state)
+#endif
 
 static void run_guidance(uint32_t restarts)
 {
     (void)restarts;
+    REMEMBER();
     for (;;) {
         struct state state;
         if (read_state(&state) && state.place_count != 0) {
             struct command command;
-            guide(&command, &state);
+            GUIDE(&command, &state);
             write_record(COMMAND, (uint32_t *)&board.data.command, (const uint32_t *)&command, WORDS(command));
         }
         END_ROUND(guidance, GUIDANCE, 40000);
@@ -312,13 +324,16 @@ static void run_telemetry(uint32_t restarts)
 #define INSTRUMENTS {(uintptr_t)&outside.instruments, 128}
 #define LANDER(name) MEMORY(name), .shared = BOARD, .device = BUS, .locks = ESC_BIT(STATE) | ESC_BIT(COMMAND), .notify = ESC_BIT(FAULT)
 
+/* Not the world, or a flipped bit in the number of a task could stop time */
+#define LOOKED_AFTER (ESC_BIT(ATTITUDE) | ESC_BIT(ESTIMATOR) | ESC_BIT(GUIDANCE) | ESC_BIT(SCIENCE) | ESC_BIT(TELEMETRY))
+
 void answer(void); /* outside.c */
 
 const struct esc_config esc_config = {
     .task = {
         [WORLD] = {MEMORY(world), .shared = {(uintptr_t)&outside, sizeof outside}, .device = {VIRT_CLINT, 8}, .priority = 15},
         [SUPERVISOR] = {MEMORY(supervisor), .shared = BOARD, .device = INSTRUMENTS,
-                        .semaphores = ESC_BIT(FAULT), .manager = true, .restarts = 255, .priority = 14},
+                        .semaphores = ESC_BIT(FAULT), .manages = LOOKED_AFTER, .restarts = 255, .priority = 14},
         [ATTITUDE] = {LANDER(attitude), .priority = 10},
         [ESTIMATOR] = {LANDER(estimator), .priority = 9},
         [GUIDANCE] = {LANDER(guidance), .priority = 8},

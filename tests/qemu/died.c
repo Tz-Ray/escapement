@@ -77,7 +77,7 @@ static void run_supervisor(uint32_t restarts)
 
 const struct esc_config esc_config = {
     .task = {
-        [SUPERVISOR] = {TASK(run_supervisor, supervisor, 10), .device = FINISHER, .manager = true},
+        [SUPERVISOR] = {TASK(run_supervisor, supervisor, 10), .device = FINISHER, .manages = UINT32_MAX},
         [HEIR] = {TASK(run_heir, heir, 5)},
         [CLUMSY] = {TASK(run_clumsy, clumsy, 1), .notify = ESC_BIT(FAULT), .restarts = 2},
     },

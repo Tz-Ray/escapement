@@ -53,7 +53,7 @@ static void act(uint32_t me)
     {                                                                                                                 \
         .entry = act_##n, .memory = ESC_REGION(memory_##n), .stack = sizeof memory_##n.stack,                         \
         .shared = {SCRIPT_AT, SCRIPT_SIZE}, .device = {VIRT_CLINT, 0x8000},                                           \
-        .locks = UINT32_MAX, .semaphores = UINT32_MAX, .queues = UINT32_MAX, .manager = true, .dormant = true         \
+        .locks = UINT32_MAX, .semaphores = UINT32_MAX, .queues = UINT32_MAX, .manages = UINT32_MAX, .dormant = true         \
     }
 
 ACTOR(0)

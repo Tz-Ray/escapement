@@ -162,7 +162,7 @@ const struct esc_config esc_config = {
     .task = {
         [TESTER] = {
             .entry = run_tester, .memory = ESC_REGION(tester), .stack = sizeof tester.stack, .shared = ESC_REGION(shared),
-            .device = FINISHER, .priority = 10, .manager = true,
+            .device = FINISHER, .priority = 10, .manages = UINT32_MAX,
             .locks = UINT32_MAX, .semaphores = UINT32_MAX, .queues = UINT32_MAX,
         },
         [GUEST] = {

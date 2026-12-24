@@ -40,10 +40,10 @@ struct esc_task_config {
     uint32_t stack;                   /* sizeof its .stack */
     struct esc_region shared, device; /* it may also read and write these */
     uint32_t locks, semaphores, queues; /* the ones it may use, as ESC_BIT(a) | ESC_BIT(b) */
-    uint32_t notify;                  /* semaphores given whenever it faults */
+    uint32_t manages;                   /* tasks it may start, stop, change the priority of and ask about faults */
+    uint32_t notify;                    /* semaphores given whenever it faults */
     uint8_t priority;
     uint8_t restarts; /* after so many faults it stays down */
-    bool manager;     /* may start and stop tasks and set priorities */
     bool dormant;     /* is not started with the machine */
 };
 

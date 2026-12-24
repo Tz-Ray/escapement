@@ -23,6 +23,7 @@
  *   ok   a breakpoint
  *   ok   a stack that grows out of its memory
  *   ok   a stack that jumps out of its memory
+ *   ok   manage a task that is not in its list
  *   ok   nothing else was touched
  *   ok   and now it stays down
  */
@@ -156,6 +157,9 @@ static void run_supervisor(uint32_t restarts)
             print("%u faults, cause %p, address %p, pc %p\n", fault.faults, (void *)fault.cause, (void *)fault.address, (void *)fault.pc);
         expect(caught, crime[i].what);
     }
+    bool refused = sys_stop(SUPERVISOR) == ESC_INVALID && sys_start(SUPERVISOR, 1) == ESC_INVALID &&
+                   sys_set_priority(SUPERVISOR, 1) == ESC_INVALID && sys_last_fault(SUPERVISOR, &fault) == ESC_INVALID;
+    expect(refused, "manage a task that is not in its list");
     sys_sleep(100);
     expect(sys_set_priority(VICTIM, 5) == ESC_OK, "nothing else was touched"); /* or the victim would have ended */
     expect(sys_take(FAULT, 100000) == ESC_TIMEOUT && sys_set_priority(CULPRIT, 1) == ESC_INVALID, "and now it stays down");
@@ -166,7 +170,7 @@ const struct esc_config esc_config = {
     .task = {
         [SUPERVISOR] = {
             .entry = run_supervisor, .memory = ESC_REGION(supervisor), .stack = sizeof supervisor.stack,
-            .device = FINISHER, .semaphores = ESC_BIT(FAULT), .priority = 10, .manager = true,
+            .device = FINISHER, .semaphores = ESC_BIT(FAULT), .priority = 10, .manages = ESC_BIT(VICTIM) | ESC_BIT(CULPRIT),
         },
         [VICTIM] = {
             .entry = run_victim, .memory = ESC_REGION(victim), .stack = sizeof victim.stack, .priority = 5,

@@ -39,10 +39,10 @@ TASKS = [
 KERNEL = 700
 
 
-def fly(arch, seed, options, shift):
+def fly(arch, image, seed, options, shift):
     """Returns how the flight ended and, for each task, its rounds and the longest in microseconds."""
     words = [(ORDER_AT, seed), (ORDER_AT + 4, 0), (ORDER_AT + 8, options | NO_REPORTS | RESTARTS | RENEWALS)]
-    status, output = machine.run(arch, ROOT / f"build/{arch}/lander.elf", words=words, limit=600, shift=shift)
+    status, output = machine.run(arch, ROOT / f"build/{arch}/{image}.elf", words=words, limit=600, shift=shift)
     lines = {line[0]: [int(n) for n in line[2:].split(",")] for line in output.splitlines() if line[:2] in ("E,", "T,")}
     if status != 0 or "T" not in lines:
         sys.exit(f"the flight did not end as it should, status {status}: {output[-300:]}")
@@ -53,6 +53,7 @@ def fly(arch, seed, options, shift):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--arch", choices=machine.ARCHS, default="rv32")
+    parser.add_argument("--image", choices=("lander", "lander-brain"), default="lander", help="lander-brain: a neural network decides")
     parser.add_argument("--seeds", type=int, default=2)
     parser.add_argument("--shifts", default="5,6,7,8", help="an instruction takes 2 ** shift nanoseconds")
     parser.add_argument("--jobs", type=int, default=3)
@@ -66,11 +67,11 @@ def main():
         # microseconds, so there may be one more than it says.
         apart = [(seed, shift) for seed in seeds for shift in (2, 3)]
         costs = {}
-        for (seed, shift), (_, times) in zip(apart, pool.map(lambda j: fly(args.arch, j[0], SPREAD, j[1]), apart), strict=True):
+        for (seed, shift), (_, times) in zip(apart, pool.map(lambda j: fly(args.arch, args.image, j[0], SPREAD, j[1]), apart), strict=True):
             costs[seed, shift] = [(longest + 1) * 1000 >> shift for _, longest in times]
         cost = [min(max(costs[seed, shift][i] for seed in seeds) for shift in (2, 3)) for i in range(len(TASKS))]
         flights = [(seed, shift) for shift in shifts for seed in seeds]
-        flown = dict(zip(flights, pool.map(lambda j: fly(args.arch, j[0], 0, j[1]), flights), strict=True))
+        flown = dict(zip(flights, pool.map(lambda j: fly(args.arch, args.image, j[0], 0, j[1]), flights), strict=True))
 
     wrong, result = 0, {"arch": args.arch, "cost": dict(zip([t[0] for t in TASKS], cost, strict=True)), "speeds": []}
     for shift in shifts:
