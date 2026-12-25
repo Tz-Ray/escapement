@@ -70,7 +70,7 @@ static inline uint32_t random_bits(uint32_t *state)
     return *state = x;
 }
 
-/* Bell-shaped, with the given standard deviation: the sum of four even ones. */
+/* Bell-shaped: the sum of four even ones. Its standard deviation is half of `deviation`. */
 static inline fix noise(uint32_t *state, fix deviation)
 {
     int32_t sum = 0;

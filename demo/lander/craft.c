@@ -13,7 +13,7 @@ static fix rounded(int64_t x)
 
 static int64_t even(uint32_t *random, fix least, fix most)
 {
-    return ((int64_t)least << 16) + (int64_t)(random_bits(random) >> 16) * (most - least);
+    return (int64_t)least * 65536 + (int64_t)(random_bits(random) >> 16) * (most - least);
 }
 
 void craft_begin(struct craft *craft, uint32_t seed)
