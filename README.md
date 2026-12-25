@@ -10,9 +10,9 @@ whether it is right instead of hoping so. An escapement is the part of a clock t
   decides who runs is 530 lines of C.
 - **Every state, not some tests:** the same C code runs in a program on the host that goes through *all* states a small
   configuration can reach, and compares each step with a specification.
-- **Known bugs as a yardstick:** mistakes in priority inheritance that VxWorks, FreeRTOS, Zephyr, ThreadX, RIOT and RTEMS
-  really had, put into this kernel one at a time. The search finds [all 14](catalogue/README.md), each with the shortest list of
-  events that shows it.
+- **Known bugs as a yardstick:** mistakes and shortcuts in locks and scheduling that VxWorks, uC/OS-II, FreeRTOS, Zephyr, ThreadX,
+  RIOT and RTEMS really had, put into this kernel one at a time. The search finds [all 14](catalogue/README.md), each with the
+  shortest list of events that shows it.
 - **Deadlines worked out first, then measured:** [analysis/response.py](analysis/response.py) says how long each task can take at
   worst, and the machine is then checked against it.
 - **A lander:** [flight software for a landing on Mars](demo/lander/README.md) runs on the kernel while random bits flip in the
@@ -20,20 +20,20 @@ whether it is right instead of hoping so. An escapement is the part of a clock t
 
 ![Two landers in the same radiation: the one without defences has crashed at 108 m/s, the other one is about to land. Below, when tasks failed or got stuck.](docs/images/replay.jpg)
 
-*The same landing twice, with 100 bit flips a second in 7 KB of memory. On the left failed tasks stay
-down, all but the supervisor. On the right the kernel's means are used. `demo/lander/replay.py` makes this page from two real runs.*
+*The same landing twice, with 100 bit flips a second in 7 KB of memory. On the left failed tasks stay down, all but the
+supervisor. On the right the kernel's means are used. `demo/lander/replay.py` makes this page from two real runs.*
 
 ## Try it
 
-On Ubuntu 24.04 (x86-64) with `clang-18`, `g++`, `make` and Python 3. Nothing has to be installed as root: the script puts QEMU
-and the linker for RISC-V into `~/.cache/escapement`.
+On Ubuntu 24.04 (x86-64) with `clang-18`, `g++`, `make`, `curl` and Python 3. Nothing has to be installed as root: the script
+puts QEMU and the linker for RISC-V into `~/.cache/escapement`.
 
 ```sh
 tools/fetch.sh
 make -j4                          # all images for rv32 and rv64
 make lander
 python3 demo/lander/replay.py     # flies twice and writes build/replay.html
-make check                        # everything below, some minutes
+make check                        # the checks below but check-lander, explore-large, mutants and mutants-kernel; some minutes
 ```
 
 ## How it is built
@@ -49,21 +49,23 @@ make check                        # everything below, some minutes
 One decision makes the rest possible. Every entry into the kernel runs to its end with interrupts off, also while the machine is
 idle. So one event is one function call, and between two events the kernel is a plain structure without pointers that can be
 copied, compared and stored. The explorer on the host drives exactly the functions that the trap handler calls. The price is a
-longer wait for whoever is released during a kernel call: about 700 instructions at worst, and that is part of the analysis.
+longer wait for whoever is released during a kernel call: with the tasks and locks of the lander up to 1 300 instructions. That is
+part of the analysis. [It grows](docs/port.md#costs) with the timers that end at once and with the locks that a stopped task held.
 
-An application is one constant structure that says which memory, locks, semaphores and queues each task may use, and which other
-tasks it may stop. No system call takes a pointer. [docs/port.md](docs/port.md) describes traps, memory protection and what the calls cost.
+An application is one constant structure that says which memory, locks, semaphores and queues each task may use, and which
+other tasks it may stop. No system call takes a pointer. [docs/port.md](docs/port.md) describes traps, memory protection and
+what the calls cost.
 
 ## What was checked, and how
 
 | Question | Answer |
 |---|---|
-| Does the kernel do what the specification says? | In all 772 152 states with three tasks, two locks and a semaphore, for all calls, timeouts, changes of priority, and stops: `make check-explorer`. Also in all 29 779 440 states with four tasks and three locks, without sleeping and yielding: `make explore-large` |
-| Would the search notice mistakes? | It finds all 14 [known bugs](catalogue/README.md). Of 371 small changes to the kernel, 7 do not compile and 349 are noticed. The other 15 are harmless, each for a [written reason](check/mutants-harmless.txt). `make mutants-kernel` |
+| Does the kernel do what the specification says? | Yes, in every state of three searches with three tasks and two locks, for all calls, timeouts, changes of priority, and stops: 772 152 states with a semaphore, 3 729 645 with a queue for one message, and 1 946 799 with a queue of length 0, which hands messages from task to task. `make check-explorer`. Also in all 29 779 440 states with four tasks and three locks, without semaphores, queues, sleeping and yielding: `make explore-large` |
+| Would these checks notice mistakes? | The search finds [all 14](catalogue/README.md) known bugs. Of 383 small changes to the kernel, 8 do not compile. The tests in [edges.c](check/edges.c) notice 262, the search 98 more. The other 15 are harmless, each for a [written reason](check/mutants-harmless.txt). `make mutants-kernel` |
 | Is the kernel on the machine the same? | [Conformance](docs/port.md#is-this-the-kernel-that-was-explored): scripts and random walks run on both, and all bytes of the kernel's state agree after each of 40 148 events. `make check-conformance` |
-| Does the port keep its promises? | 13 programs test themselves in QEMU, on rv32 and rv64 and with several seeds: registers, memory protection, timers, restarts, idling. `make check-qemu` |
-| Would these tests notice? | 41 faults put into the port and the kernel, all noticed. `make mutants` |
-| Do deadlines hold? | [Yes](demo/lander/README.md#are-the-times-right), and no task took longer than the analysis allows at any of four speeds. `make check-lander` |
+| Does the port keep its promises? | 16 programs test themselves in QEMU, on rv32 and rv64 and with several seeds: registers, memory protection, timers, restarts, idling. `make check-qemu` |
+| Would these tests notice? | 44 faults put into the port and the kernel, all noticed. `make mutants` |
+| Do deadlines hold? | For the lander [yes](demo/lander/README.md#are-the-times-right), with 31, 16 and 8 million instructions a second, and no task took longer than the analysis allows. With 4 million the analysis promises nothing, and the two least urgent tasks are late. `python3 demo/lander/timing.py`, and a shorter form of it in `make check-lander` |
 
 ## What this is not
 

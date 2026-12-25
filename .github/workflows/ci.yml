@@ -28,6 +28,7 @@ jobs:
       - run: make check-explorer
       - run: make check-catalogue
       - run: make check-analysis
+      - run: make check-claims
 
   machine: # the whole system, in QEMU
     runs-on: ubuntu-24.04

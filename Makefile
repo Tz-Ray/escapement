@@ -1,5 +1,5 @@
 # make            all images for both machines, and the programs for the host
-# make check      explorer, catalogue, tests in QEMU, and conformance of the kernel there with the explored one
+# make check      explorer, catalogue, tests in QEMU, conformance of the kernel there with the explored one, numbers in the texts
 # make lander     the demonstration: a landing on Mars through radiation, see demo/lander/README.md
 # make mutants    are the tests any good? They have to notice each of a list of faults put into the port and the kernel
 #
@@ -30,10 +30,10 @@ TESTS = $(patsubst tests/qemu/%.c,%,$(wildcard tests/qemu/*.c))
 # so that tasks get into each other's way often.
 SMALL = -DESC_TASKS=6 -DESC_LOCKS=4 -DESC_SEMAPHORES=2 -DESC_QUEUES=2 -DESC_QUEUE_LENGTH=3 -DESC_PRIORITIES=8
 
-.PHONY: all images lander check check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-lander check-page explore-large mutants mutants-kernel
+.PHONY: all images lander check check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-claims check-lander check-page explore-large mutants mutants-kernel
 all: images $(BUILD)/host/conformance $(BUILD)/host/explore
 
-check: check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance
+check: check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-claims
 
 # For machine $(1) and object directory $(2), in which everything is compiled with the flags $(3): objects that end in $(4) from
 # sources $(5). What runs with the kernel's rights is called *.kernel.o, and link.ld keeps it apart.
@@ -128,6 +128,9 @@ check-qemu: images
 
 check-conformance: images $(BUILD)/host/conformance
 	python3 tests/conformance/run.py --build $(BUILD)
+
+check-claims:
+	python3 tests/claims.py
 
 # The lander has to land, and no task may take longer than the analysis says.
 check-lander: lander
