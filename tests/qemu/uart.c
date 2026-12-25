@@ -5,6 +5,7 @@
  * Output:
  *   THE DRIVER OF THIS UART HAS NO MORE RIGHTS THAN ANY OTHER TASK. IT GETS ONE PAGE OF MEMORY AND EIGHT REGISTERS.
  *   ok   one interrupt for each character
+ *   ok   only the driver can enable it
  */
 
 #include "test.h"
@@ -44,6 +45,7 @@ static void run_shouter(uint32_t restarts)
         sys_print((char)(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c));
     }
     expect(count == shared.data.interrupts, "one interrupt for each character");
+    expect(sys_enable_interrupt(VIRT_UART_SOURCE) == ESC_INVALID, "only the driver can enable it");
     finish(0);
 }
 

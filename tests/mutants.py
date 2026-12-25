@@ -50,6 +50,9 @@ FAULTS = [
     ("idle without wfi", "idle", PORT, '        __asm__ volatile("wfi");\n', ""),
     ("a panic ends with status 0", "panic", PORT, "virt_exit(PANIC_STATUS)", "virt_exit(0)"),
     ("regions are not checked", "refused", PORT, '        esc_panic("a region reaches into the kernel");', "        return;"),
+    ("a task gets the memory of another", "refused-memory", PORT, '            esc_panic("a task may use the memory of another");', "            return;"),
+    ("a stack larger than the memory", "refused-stack", PORT, '        esc_panic("a task has no proper memory or stack");', "        return;"),
+    ("anyone can enable an interrupt", "uart", PORT, " && interrupt->task == me)", " && me < ESC_TASKS)"),
 ]
 
 # QEMU gives up a reservation at every trap, so there this sc.w never stores. Another processor may do it.
