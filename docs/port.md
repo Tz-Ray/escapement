@@ -81,7 +81,7 @@ FAIL rv32 B02-release-drops-too-far, 6 events: event 6 of 6, C unlocks 1: task[2
 
 ## Can the tests fail?
 
-`make mutants` puts 26 faults into the port, one at a time, such as a register that is not saved, a wrong PMP entry, or time
+`make mutants` puts faults into the port, one at a time, such as a register that is not saved, a wrong PMP entry, or time
 that passes before a call acts, and the 14 bugs of `catalogue/` into the machine's kernel. The test meant for each has to fail.
 On its first run this found a hole: nobody missed `x27` when it was not saved. The tasks of the register test always finished
 their round before they gave the processor back, so the calling convention of C restored it for them. Now they also go to sleep
@@ -122,7 +122,8 @@ trap save and load registers.
 - **No timing.** QEMU counts instructions. It has no caches, no pipeline and no slow bus. The numbers above are not cycles.
 - **Things QEMU cannot show to be wrong.** It drops the reservation of `lr` at every trap by itself and applies a change of the
   PMP at once, and nothing happens between the two writes with which rv32 sets the alarm. The port has the instructions that
-  other processors need in these places, but no test would miss them.
+  other processors need in these places, but no test would miss them. The `sc.w` that ends a reservation may also store on another
+  processor. `make mutants` lets it do so, and the tests still pass.
 - **One processor, no floating point.** Other harts are parked. A floating-point instruction is an illegal one.
 - **The console is for tests.** `sys_print()` waits for the UART with interrupts off, and any task may call it.
 - **The conformance test compares some runs, not all.** It says nothing about the port's arithmetic with time either, because

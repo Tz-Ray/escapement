@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Are the tests any good? Puts a fault into a copy of the port, or a bug of catalogue/ into the kernel of the image only, and
-checks that the test meant for it fails.
+checks that the test meant for it fails. Then makes a change that must not matter, and checks that the test still passes.
 
     mutants.py             all of them
     mutants.py wfi B02     those with one of these words in their title
 
-Exits with 1 if a fault is not noticed. Needs the images and the host's program: run `make` first.
+Exits with 1 if a fault is not noticed, or if such a change is. Needs the images and the host's program: run `make` first.
 """
 
 import argparse
@@ -50,6 +50,11 @@ FAULTS = [
     ("idle without wfi", "idle", PORT, '        __asm__ volatile("wfi");\n', ""),
     ("a panic ends with status 0", "panic", PORT, "virt_exit(PANIC_STATUS)", "virt_exit(0)"),
     ("regions are not checked", "refused", PORT, '        esc_panic("a region reaches into the kernel");', "        return;"),
+]
+
+# QEMU gives up a reservation at every trap, so there this sc.w never stores. Another processor may do it.
+ALLOWED = [
+    ("the sc.w before a task goes on stores", "calls", ENTRY, "    sc.w zero, t0, (a0)", "    sw t0, 0(a0)"),
 ]
 
 
@@ -101,16 +106,23 @@ def main():
     args = parser.parse_args()
     jobs = [(port, fault, fault[0]) for fault in FAULTS]
     jobs += [(kernel, patch, patch.stem) for patch in sorted((ROOT / "catalogue").glob("*.patch"))]
+    jobs += [(port, change, change[0]) for change in ALLOWED]
     jobs = [j for j in jobs if not args.words or any(word in j[2] for word in args.words)]
-    missed = 0
+    allowed = {change[0] for change in ALLOWED}
+    missed = broken = 0
     with ThreadPoolExecutor(3) as pool:
         for title, test, lines in pool.map(lambda job: job[1][0](job[1][1], ("rv32", "rv64")[job[0] % 2]), enumerate(jobs)):
-            missed += not lines
-            print(f"{'noticed' if lines else 'MISSED '} {title} ({test})", flush=True)
+            if title in allowed:
+                broken += bool(lines)
+                print(f"{'FAILS  ' if lines else 'passes '} {title} ({test})", flush=True)
+            else:
+                missed += not lines
+                print(f"{'noticed' if lines else 'MISSED '} {title} ({test})", flush=True)
             for line in lines[:2]:
                 print(f"            {line}", flush=True)
-    print(f"{len(jobs) - missed} of {len(jobs)} faults noticed")
-    sys.exit(1 if missed else 0)
+    faults = sum(job[2] not in allowed for job in jobs)
+    print(f"{faults - missed} of {faults} faults noticed" + (f"; {broken} changes that must not matter do" if broken else ""))
+    sys.exit(1 if missed or broken else 0)
 
 
 if __name__ == "__main__":

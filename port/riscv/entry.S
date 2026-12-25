@@ -55,8 +55,8 @@ trap:
     call esc_trap
 
 resume:                         /* a0: the context to go on with */
-    sc.w zero, zero, (a0)       /* stores nothing, but ends a reservation the last task made with lr */
     LOAD t0, 0(a0)
+    sc.w zero, t0, (a0)         /* ends a reservation the last task made with lr; if it stores, then what is there already */
     csrw mepc, t0
     csrw mscratch, a0
     all_but_a0 LOAD
