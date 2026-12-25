@@ -141,9 +141,11 @@ check-lander: lander
 	python3 demo/lander/timing.py --image lander-brain --seeds 1 --shifts 6
 	python3 demo/lander/radiation.py --image lander-brain --flights 4 --rates 0,100 --defences both
 
-# The page with two flights is written to build/replay.html, and its controls are tried. Needs Node.
+# The page with two flights is written to build/replay.html, and its controls are tried. Needs Node. README.md says that failed tasks
+# stay down in the first one. In a flight in which radiation misleads the supervisor, that would not be so.
 check-page: lander
 	python3 demo/lander/replay.py
+	grep -q "Failed tasks stay down" build/replay.html
 	node --test demo/lander/replay.test.mjs
 
 mutants: all

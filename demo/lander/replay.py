@@ -23,11 +23,21 @@ TEXTS = {
     "renewals": ("With renewals", "Every round of a task begins with clean memory."),
     "both": ("With defences", "Failed tasks start again, and every round begins with clean memory."),
 }
+# Radiation reaches the supervisor too. Then it can start a task that was to stay down, or write down a wrong number.
+MISLED = "Failed tasks should stay down, but radiation has hit the supervisor as well: it started some again, or counted failures that never were."
 
 
 def memory(arch):
     """What outside.c hits: the board, and for each task its memory and its registers."""
     return 256 + len(TASKS) * (1024 + 32 * int(arch[2:]) // 8)
+
+
+def describe(defence, faults):
+    """The name of a flight and a sentence about it. faults: how often each of TASKS failed, as the supervisor counted."""
+    name, what = TEXTS[defence]
+    if not DEFENCES[defence] & RESTARTS and max(faults[1:]) > 1:
+        what = MISLED if defence == "none" else f"{what} {MISLED}"
+    return name, what
 
 
 def fly(arch, seed, rate, defence):
@@ -43,10 +53,7 @@ def fly(arch, seed, rate, defence):
             last = numbers
     if status != 0 or last is None:
         sys.exit(f"the flight did not end as it should, status {status}: {output[-300:]}")
-    faults = rows[-1][8 : 8 + len(TASKS)]
-    if not DEFENCES[defence] & RESTARTS and max(faults[1:]) > 1:
-        sys.exit(f"a task that should have stayed down failed again: {faults}")
-    name, what = TEXTS[defence]
+    name, what = describe(defence, rows[-1][8 : 8 + len(TASKS)])
     return {"name": name, "what": what, "outcome": OUTCOMES[last[0]], "rows": rows}
 
 
@@ -68,6 +75,8 @@ def main():
     args.output.write_text(page.replace("/*DATA*/null", json.dumps(data, separators=(",", ":"))))
     for flight in flights:
         print(f"{flight['name']}: {flight['outcome']} after {flight['rows'][-1][0] / 1000:.1f} s")
+        if MISLED in flight["what"]:
+            print(f"  {MISLED}")
     print(args.output)
 
 
