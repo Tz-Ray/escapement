@@ -89,19 +89,31 @@ in the middle of a round.
 
 ## Costs
 
-Instructions as a task counts them, from before the call until the next task goes on, compiled with clang 18 `-O2`. The higher
-number is for the case that the clock has moved on by a tick. `tests/qemu/cost.c` measures this.
+Instructions as a task counts them, from before the call, fault or interrupt until the next task goes on, compiled with clang 18
+`-O2`. The higher number is for the case that the clock has moved on by a tick. `tests/qemu/cost.c` measures this.
 
 | | rv32 | rv64 |
 |---|---|---|
-| a call that changes nothing | 247 to 341 | 238 to 324 |
-| a lock that is free | 299 to 393 | 291 to 377 |
-| give, until the more urgent task that waited goes on | 436 to 530 | 429 to 515 |
-| yield to the next task of the same priority | 336 to 430 | 329 to 415 |
-| unlock, until the more urgent task that waited goes on | 578 to 672 | 574 to 660 |
+| a call that changes nothing | 258 to 352 | 249 to 335 |
+| a lock that is free | 308 to 402 | 301 to 387 |
+| give, until the more urgent task that waited goes on | 472 to 561 | 456 to 540 |
+| yield to the next task of the same priority | 346 to 440 | 339 to 425 |
+| unlock, until the more urgent task that waited goes on | 605 to 694 | 591 to 675 |
+| start of a less urgent task | 423 to 517 | 416 to 502 |
+| a fault, the task is started again | 573 to 667 | 566 to 652 |
+| stop of a task with a lock that another waits for | 608 to 697 | 586 to 670 |
+| stop of a task with 12 locks that others wait for | 2 170 to 2 259 | 2 093 to 2 177 |
+| a timer ends, until its task goes on | 489 to 491 | 465 to 468 |
+| 12 timers end together | 1 501 to 1 503 | 1 422 to 1 425 |
 
-The kernel's code is 11.1 KiB for rv32 and 11.3 KiB for rv64; the core is 6.7 KiB of that. About 75 instructions of each trap
-save and load registers.
+Interrupts are off for nearly all of this, so whoever is released meanwhile waits that long. How long at worst depends on the
+application: each further timer that ends in the same trap adds about 90 instructions, and each lock that others wait for when
+its owner is stopped about 140. For the lander, with seven tasks and two locks, the longest way tried is the fault of a task
+with both locks while three timers end: 1 275 instructions on rv32 and 1 228 on rv64. Its analysis takes 1 300, and the test
+fails if one of these ways gets longer.
+
+The kernel's code is 11.0 KiB for rv32 and 11.2 KiB for rv64; the core is 6.6 and 6.7 KiB of that. About 75 instructions of each
+trap save and load registers.
 
 ## What this does not show
 

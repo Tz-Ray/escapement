@@ -122,8 +122,9 @@ static enum esc_result sleep_until(uint64_t time)
 static void prepare(uint32_t t)
 {
     const struct esc_task_config *task = &esc_config.task[t];
-    context[t] = (struct esc_context){0};
     uintptr_t *x = context[t].x;
+    for (int i = 0; i < 32; i++) /* word by word: interrupts are off, and memset() goes byte by byte */
+        x[i] = 0;
     x[PC] = (uintptr_t)esc_task_begin;
     x[SP] = task->memory.base + task->stack;
     x[A0] = task->memory.base;
