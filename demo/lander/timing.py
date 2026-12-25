@@ -18,6 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "analysis")]
+import bound  # noqa: E402
 import machine  # noqa: E402
 import response  # noqa: E402
 
@@ -34,9 +35,9 @@ TASKS = [
     ("science", 4, 100000, ()),
     ("telemetry", 2, 100000, ("state",)),
 ]
-# The longest way through the kernel that tests/qemu/cost.c measures is 672 instructions. Whoever is released may have to wait
-# for one, because interrupts are off in the kernel; and each round ends with one, which its task does not see any more.
-KERNEL = 700
+# In instructions. The round of a task goes on for a while after it has looked at the clock for the last time. Whoever is released
+# may have to wait for the longest way through the kernel, because interrupts are off there.
+INTERRUPT, ROUND_END, LONGEST = bound.limits()
 
 
 def fly(arch, image, seed, options, shift):
@@ -75,14 +76,17 @@ def main():
 
     wrong, result = 0, {"arch": args.arch, "cost": dict(zip([t[0] for t in TASKS], cost, strict=True)), "speeds": []}
     for shift in shifts:
-        tasks = [response.Task(name, priority, period * 1000 >> shift, c, sections=dict.fromkeys(locks, c)) for (name, priority, period, locks), c in zip(TASKS, cost, strict=True)]
-        used = response.utilisation(tasks, interrupt=KERNEL)
+        tasks = [
+            response.Task(name, priority, period * 1000 >> shift, c + ROUND_END, sections=dict.fromkeys(locks, c))
+            for (name, priority, period, locks), c in zip(TASKS, cost, strict=True)
+        ]
+        used = response.utilisation(tasks, interrupt=INTERRUPT)
         landed = sum(flown[seed, shift][0][0] == 1 for seed in seeds)
         print(f"\n{1000 / 2**shift:.0f} million instructions a second, {used:.0%} of the processor in use, {landed} of {len(seeds)} landed")
         print(f"  {'task':<12}{'cost':>9}{'period':>10}{'at most':>10}{'measured':>10}   microseconds; the cost in instructions")
         speed = {"shift": shift, "used": used, "landed": landed, "flights": len(seeds), "tasks": {}}
         for i, task in enumerate(tasks):
-            most = response.response(task, tasks, interrupt=KERNEL, not_preemptible=KERNEL)
+            most = response.response(task, tasks, interrupt=INTERRUPT, not_preemptible=LONGEST)
             most = None if most is None else -(-(most << shift) // 1000)
             period = TASKS[i][2]
             # A task that is too late leaves out rounds, and then the time since its last release says nothing.
@@ -90,7 +94,7 @@ def main():
             measured = max(flown[seed, shift][1][i][1] for seed in seeds) if missed <= 1 else None
             bad = most is not None and (measured is None or measured > most)
             wrong += bad
-            print(f"  {task.name:<12}{task.cost:>9}{period:>10}{most if most is not None else 'too late':>10}"
+            print(f"  {task.name:<12}{cost[i]:>9}{period:>10}{most if most is not None else 'too late':>10}"
                   f"{measured if measured is not None else 'too late':>10}{'   LONGER THAN IT CAN BE' if bad else ''}")
             speed["tasks"][task.name] = {"period": period, "bound": most, "measured": measured}
         result["speeds"].append(speed)

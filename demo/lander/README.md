@@ -33,10 +33,12 @@ a RISC-V machine that shares no code with QEMU, flew the same 1,200 landings, an
   also stops and starts tasks that no longer do their rounds. A watchdog outside starts the supervisor again if that one hangs.
 - **Renewals:** when a task has finished a round, it does not go on where it stopped. It begins again as if it had just been
   started: memory cleared, new stack, no register that still matters. Whatever was flipped while it slept is gone.
-- What lasts from one round to the next is only on a board they all share, in two copies, each with a checksum.
+- What lasts from one round to the next is only on a board they all share. The state and the command are there in two copies, each
+  with a checksum. The supervisor's counters and the map are there once.
 
-**Alone, neither helps for long. Together they take a hundred times the radiation.** With renewals only, the first task that fails is
-gone for good. With restarts only, nobody notices a task that goes on with a wrong number in a register.
+**Alone, neither helps for long. Together they take a hundred times the radiation.** With renewals only, a task that fails is
+gone for good; the kernel starts nobody but the supervisor again. With restarts only, nobody notices a task that goes on with
+a wrong number in a register.
 
 **Restarts alone save more landers at 1 000 flips a second than at 100.** The reason would be that more flips make tasks fail more
 often, and each failure wipes away the damage that nobody has noticed. If so, it should help to make tasks fail on purpose. It does:
@@ -72,7 +74,7 @@ in the memory of the task, one byte each, and are hit like everything else. Rene
 | network, both defences | | 49 | 48 | 47 | 37 |
 
 Of 50 landings each, the same ones as above. An empty field was not flown. Without radiation the network lands all 50. The formulas' first column
-and their first row are from the table above, everything else is with the kernel as it is now, in which the supervisor can no
+and their first row are from the table above, everything else is with the kernel of commit 778980b, in which the supervisor can no
 longer stop the world.
 
 **The network is no sturdier than the formulas, and up to 300 flips a second no weaker either.** At 1 000 it looks weaker, but 37 and 44 of 50 are
@@ -93,27 +95,31 @@ python3 demo/lander/timing.py --image lander-brain
 ## Are the times right?
 
 [analysis/response.py](../../analysis/response.py) works out how long each task can take at worst, from what a round costs, how
-often it comes, and which locks it shares. `timing.py` measures the costs in a flight in which the tasks are kept apart, and then
-compares the analysis with normal flights, in which all of them want to run at the same moment every 100 ms.
+often it comes, which locks it shares, and what the kernel takes for itself. `timing.py` measures the costs in a flight in which
+the tasks are kept apart, and then compares the analysis with normal flights, in which all of them want to run at the same moment
+every 100 ms. These flights are without radiation.
 
-16 million instructions a second, 36 % of the processor in use, microseconds:
+16 million instructions a second, 47 % of the processor in use by the analysis, microseconds:
 
 | Task | Priority | Period | At most, by analysis | Longest measured |
 |---|---|---|---|---|
-| world | 15 | 1 000 | 186 | 152 |
-| supervisor | 14 | 10 000 | 511 | 422 |
-| attitude | 10 | 5 000 | 1 144 | 635 |
-| estimator | 9 | 10 000 | 1 653 | 939 |
-| guidance | 8 | 40 000 | 1 698 | 1 342 |
-| science | 4 | 100 000 | 14 784 | 13 830 |
-| telemetry | 2 | 100 000 | 14 829 | 14 147 |
+| world | 15 | 1 000 | 487 | 151 |
+| supervisor | 14 | 10 000 | 874 | 421 |
+| attitude | 10 | 5 000 | 1 624 | 633 |
+| estimator | 9 | 10 000 | 2 383 | 936 |
+| guidance | 8 | 40 000 | 2 466 | 1 338 |
+| science | 4 | 100 000 | 17 541 | 13 818 |
+| telemetry | 2 | 100 000 | 17 624 | 14 134 |
 
-The same holds with 31, 8 and 4 million instructions a second, over two flights each, and for the neural pilot below. With 4 million the work asks for 145 % of the processor. The
-analysis then promises nothing below the supervisor, science and telemetry are late, and the lander still lands: with fixed
-priorities, what is less important is late first.
+At 31 and at 8 million instructions a second every round ends before the next one is due as well, by the analysis and in two
+flights each. At 4 million the analysis promises nothing, for no task: it counts 187 % of a processor. In the two flights
+there, science and telemetry were late, everything more urgent was on time, and the lander still landed: with fixed
+priorities, what is less important is late first. The same goes for the neural pilot above.
 
-The bound is not tight for the estimator, because the analysis assumes that it finds the state locked at the worst moment each
-time, by guidance and by telemetry.
+The bounds are far from tight. The analysis counts 500 instructions for each timer interrupt, also for those of less urgent
+tasks, and 1 300 for the end of each round, both rounded up from [what was measured](../../docs/port.md#costs). Of the 7 600
+instructions it allows the world, only 1 500 are the world's own. And it assumes that the estimator finds the state locked at the
+worst moment each time, by guidance and by telemetry.
 
 ## What to know before believing this
 

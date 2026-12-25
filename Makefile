@@ -133,7 +133,7 @@ check-conformance: images $(BUILD)/host/conformance
 check-lander: lander
 	$(BUILD)/host/lander 2000
 	python3 -m unittest discover -q -s demo/lander -p 'test_*.py'
-	python3 demo/lander/timing.py --seeds 1 --shifts 6,8
+	python3 demo/lander/timing.py --seeds 1 --shifts 6,7
 	python3 demo/lander/radiation.py --flights 4 --rates 0,100 --defences both
 	python3 demo/lander/timing.py --image lander-brain --seeds 1 --shifts 6
 	python3 demo/lander/radiation.py --image lander-brain --flights 4 --rates 0,100 --defences both
