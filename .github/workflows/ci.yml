@@ -42,7 +42,7 @@ jobs:
       - run: make check-qemu
       - run: make check-conformance
       - run: make check-lander
-      - run: python3 demo/lander/replay.py
+      - run: make check-page
       - run: mkdir build/site && cp build/replay.html build/site/index.html
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with: { path: build/site }

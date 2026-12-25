@@ -20,8 +20,8 @@ whether it is right instead of hoping so. An escapement is the part of a clock t
 
 ![Two landers in the same radiation: the one without defences has crashed at 108 m/s, the other one is about to land. Below, when tasks failed or got stuck.](docs/images/replay.jpg)
 
-*The same landing twice, with 100 bit flips a second in 7 KB of memory. On the left nobody starts a failed task again. On the
-right the kernel's means are used. `demo/lander/replay.py` makes this page from two real runs.*
+*The same landing twice, with 100 bit flips a second in 7 KB of memory. On the left failed tasks stay
+down, all but the supervisor. On the right the kernel's means are used. `demo/lander/replay.py` makes this page from two real runs.*
 
 ## Try it
 

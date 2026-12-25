@@ -54,13 +54,13 @@
   <p id="intro"></p>
   <div class="controls">
     <button id="play" type="button">Play</button>
-    <input id="time" type="range" min="0" value="0" step="1" aria-label="Time in the flight">
+    <input id="time" type="range" min="0" value="0" step="100" aria-label="Time in the flight">
     <span class="clock" id="clock">0.0 s</span>
     <label>Speed <select id="speed"><option value="1">1×</option><option value="3" selected>3×</option><option value="10">10×</option></select></label>
   </div>
   <div class="flights" id="flights"></div>
   <details>
-    <summary>The same as a table</summary>
+    <summary>Failures of each task as a table</summary>
     <div class="scroll"><table id="table"></table></div>
   </details>
 </main>
@@ -107,7 +107,7 @@ const place = ms => LEFT + (WIDTH - LEFT - 6) * ms / end;
 
 function strip(flight) {
   const height = TOP + N * ROW + 20;
-  const svg = element("svg:svg", { viewBox: `0 0 ${WIDTH} ${height}`, role: "img", "aria-label": `When tasks of this lander failed or got stuck` });
+  const svg = element("svg:svg", { viewBox: `0 0 ${WIDTH} ${height}`, role: "img", "aria-label": `When tasks failed or got stuck: ${flight.name}` });
   DATA.tasks.forEach((name, t) => {
     const y = TOP + t * ROW + ROW / 2;
     svg.append(element("svg:text", { x: 0, y: y + 4 }, name));
@@ -290,29 +290,36 @@ const views = DATA.flights.map(flight => {
 
 /* Time */
 const slider = document.getElementById("time"), clock = document.getElementById("clock"), play = document.getElementById("play");
-slider.max = end;
+slider.max = Math.ceil(end / 100) * 100; /* whole steps, and the last one is not before the end */
 let now = 0, last = null;
 function show() {
   for (const view of views) view(now);
   slider.value = now;
   clock.textContent = `${number(now / 1000, 1)} s`;
+  slider.setAttribute("aria-valuetext", clock.textContent);
+  play.textContent = last !== null ? "Pause" : now >= end ? "Again" : "Play";
 }
 function step(stamp) {
   if (last === null) return;
-  now = Math.min(end, now + (stamp - last) * Number(document.getElementById("speed").value));
-  last = stamp;
+  /* The first stamp can be a little before the start. If the page was hidden, there was no frame for a long time. */
+  const passed = Math.min(100, Math.max(0, stamp - last));
+  now = Math.min(end, now + passed * Number(document.getElementById("speed").value));
+  last = now >= end ? null : stamp;
   show();
-  if (now >= end) stop(); else requestAnimationFrame(step);
+  if (last !== null) requestAnimationFrame(step);
 }
-function stop() { last = null; play.textContent = now >= end ? "Again" : "Play"; }
+function stop() {
+  last = null;
+  show();
+}
 function start() {
   if (now >= end) now = 0;
-  play.textContent = "Pause";
   last = performance.now();
+  show();
   requestAnimationFrame(step);
 }
 play.addEventListener("click", () => last === null ? start() : stop());
-slider.addEventListener("input", () => { now = Number(slider.value); show(); });
+slider.addEventListener("input", () => { now = Math.min(end, Number(slider.value)); show(); });
 addEventListener("resize", show);
 show();
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) start();

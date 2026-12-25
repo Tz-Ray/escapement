@@ -30,7 +30,7 @@ TESTS = $(patsubst tests/qemu/%.c,%,$(wildcard tests/qemu/*.c))
 # so that tasks get into each other's way often.
 SMALL = -DESC_TASKS=6 -DESC_LOCKS=4 -DESC_SEMAPHORES=2 -DESC_QUEUES=2 -DESC_QUEUE_LENGTH=3 -DESC_PRIORITIES=8
 
-.PHONY: all images lander check check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-lander explore-large mutants mutants-kernel
+.PHONY: all images lander check check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance check-lander check-page explore-large mutants mutants-kernel
 all: images $(BUILD)/host/conformance $(BUILD)/host/explore
 
 check: check-edges check-explorer check-catalogue check-analysis check-stack check-qemu check-conformance
@@ -132,10 +132,16 @@ check-conformance: images $(BUILD)/host/conformance
 # The lander has to land, and no task may take longer than the analysis says.
 check-lander: lander
 	$(BUILD)/host/lander 2000
+	python3 -m unittest discover -q -s demo/lander -p 'test_*.py'
 	python3 demo/lander/timing.py --seeds 1 --shifts 6,8
 	python3 demo/lander/radiation.py --flights 4 --rates 0,100 --defences both
 	python3 demo/lander/timing.py --image lander-brain --seeds 1 --shifts 6
 	python3 demo/lander/radiation.py --image lander-brain --flights 4 --rates 0,100 --defences both
+
+# The page with two flights is written to build/replay.html, and its controls are tried. Needs Node.
+check-page: lander
+	python3 demo/lander/replay.py
+	node --test demo/lander/replay.test.mjs
 
 mutants: all
 	python3 tests/mutants.py
