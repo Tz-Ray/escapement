@@ -105,6 +105,7 @@ Instructions as a task counts them, from before the call, fault or interrupt unt
 | stop of a task with 12 locks that others wait for | 2 170 to 2 259 | 2 093 to 2 177 |
 | a timer ends, until its task goes on | 489 to 491 | 465 to 468 |
 | 12 timers end together | 1 501 to 1 503 | 1 422 to 1 425 |
+| the end of a round of the lander's supervisor, with 6 timers in the queue before its own | 1 116 to 1 218 | 1 091 to 1 189 |
 
 Interrupts are off for nearly all of this, so whoever is released meanwhile waits that long. How long at worst depends on the
 application: each further timer that ends in the same trap adds about 90 instructions, and each lock that others wait for when
