@@ -94,24 +94,31 @@ Instructions as a task counts them, from before the call, fault or interrupt unt
 
 | | rv32 | rv64 |
 |---|---|---|
-| a call that changes nothing | 258 to 352 | 249 to 335 |
-| a lock that is free | 308 to 402 | 301 to 387 |
-| give, until the more urgent task that waited goes on | 472 to 561 | 456 to 540 |
+| a call that changes nothing | 260 to 354 | 249 to 335 |
+| a lock that is free | 310 to 404 | 301 to 387 |
+| give, until the more urgent task that waited goes on | 471 to 560 | 455 to 539 |
 | yield to the next task of the same priority | 346 to 440 | 339 to 425 |
-| unlock, until the more urgent task that waited goes on | 605 to 694 | 591 to 675 |
-| start of a less urgent task | 423 to 517 | 416 to 502 |
-| a fault, the task is started again | 573 to 667 | 566 to 652 |
-| stop of a task with a lock that another waits for | 608 to 697 | 586 to 670 |
-| stop of a task with 12 locks that others wait for | 2 170 to 2 259 | 2 093 to 2 177 |
+| unlock, until the more urgent task that waited goes on | 606 to 695 | 592 to 676 |
+| start of a less urgent task | 425 to 519 | 416 to 502 |
+| a fault, the task is started again | 576 to 670 | 566 to 652 |
+| stop of a task with a lock that another waits for | 609 to 698 | 587 to 671 |
+| stop of a task with 12 locks that others wait for | 2 171 to 2 260 | 2 094 to 2 178 |
 | a timer ends, until its task goes on | 489 to 491 | 465 to 468 |
 | 12 timers end together | 1 501 to 1 503 | 1 422 to 1 425 |
-| the end of a round of the lander's supervisor, with 6 timers in the queue before its own | 1 116 to 1 218 | 1 091 to 1 189 |
+| the end of a round of the lander's supervisor, with 6 timers in the queue before its own | 1 116 to 1 218 | 1 092 to 1 189 |
 
 Interrupts are off for nearly all of this, so whoever is released meanwhile waits that long. How long at worst depends on the
-application: each further timer that ends in the same trap adds about 90 instructions, and each lock that others wait for when
-its owner is stopped about 140. For the lander, with seven tasks and two locks, the longest way tried is the fault of a task
-with both locks while three timers end: 1 275 instructions on rv32 and 1 228 on rv64. Its analysis takes 1 300, and the test
-fails if one of these ways gets longer.
+application. Each further timer that ends in the same trap adds about 90 instructions, but about 200 if a task gives up waiting
+for a lock, because the priority of the lock's owner has to come down as well. Each lock that others wait for when its owner is
+stopped adds about 140.
+
+For the lander, with seven tasks and two locks, the longest way tried is this: the supervisor fails and is started again, while
+three timers end and two tasks give up waiting for a lock. That takes 1 350 instructions on rv32 and 1 308 on rv64. Its analysis
+takes 1 400, and the test fails if one of these ways gets longer.
+
+No task of the lander takes a second lock. But if radiation makes one keep a lock that it should have given back, others can wait
+in a chain, and then it takes longer: 1 548 instructions on rv32 in the one case tried. The analysis is for flights without
+radiation and leaves that out.
 
 The kernel's code is 11.0 KiB for rv32 and 11.2 KiB for rv64; the core is 6.6 and 6.7 KiB of that. About 75 instructions of each
 trap save and load registers.

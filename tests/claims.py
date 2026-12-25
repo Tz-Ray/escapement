@@ -68,8 +68,10 @@ def main():
     interrupt, round_end, longest = bound.limits()
     compare("a timer interrupt in demo/lander/README.md", number(rf"counts {count} instructions for each timer interrupt", lander), interrupt)
     compare("the end of a round in demo/lander/README.md", number(rf"{count} for the end of each round", lander), round_end)
-    compare("the longest time with interrupts off in README.md", number(rf"up to {count} instructions", readme), longest)
-    compare("the longest time with interrupts off in docs/port.md", number(rf"analysis takes\s{count},", port), longest)
+    compare("the longest time with interrupts off in demo/lander/README.md", number(rf"{count} for the longest time", lander), longest)
+    compare("the longest time with interrupts off in README.md", number(rf"analysis allows for {count}\.", readme), longest)
+    compare("the longest time with interrupts off in docs/port.md", number(rf"analysis\stakes {count},", port), longest)
+    compare("the longest way tried in README.md", number(rf"takes {count} instructions, and the analysis", readme), number(rf"That takes {count} instructions on rv32", port))
 
     print("the texts and the files agree" if not wrong else f"{wrong} differences")
     sys.exit(bool(wrong))

@@ -82,7 +82,7 @@ close enough to be chance. One could have hoped for more, because a network can 
 weights are 66 of the 7 000 bytes that are hit. Registers, stacks and program counters matter as much to one pilot as to the other. What
 saves both of them is the kernel around them.
 
-The network costs 5 000 instructions a round, where the formulas take 4 375.
+The network costs 5 000 instructions a round, where the formulas take 4 250.
 
 ```sh
 python3 demo/lander/radiation.py --image lander-brain
@@ -97,29 +97,30 @@ python3 demo/lander/timing.py --image lander-brain
 [analysis/response.py](../../analysis/response.py) works out how long each task can take at worst, from what a round costs, how
 often it comes, which locks it shares, and what the kernel takes for itself. `timing.py` measures the costs in a flight in which
 the tasks are kept apart, and then compares the analysis with normal flights, in which all of them want to run at the same moment
-every 100 ms. These flights are without radiation.
+every 100 ms. These flights are without radiation. Repeated runs nearly always give the same numbers, but
+[not quite always](../../tests/machine.py).
 
-16 million instructions a second, 47 % of the processor in use by the analysis, microseconds:
+16 million instructions a second, 46 % of the processor in use by the analysis, microseconds:
 
 | Task | Priority | Period | At most, by analysis | Longest measured |
 |---|---|---|---|---|
-| world | 15 | 1 000 | 487 | 151 |
-| supervisor | 14 | 10 000 | 874 | 421 |
-| attitude | 10 | 5 000 | 1 624 | 633 |
-| estimator | 9 | 10 000 | 2 383 | 936 |
-| guidance | 8 | 40 000 | 2 466 | 1 338 |
-| science | 4 | 100 000 | 17 541 | 13 818 |
-| telemetry | 2 | 100 000 | 17 624 | 14 134 |
+| world | 15 | 1 000 | 493 | 151 |
+| supervisor | 14 | 10 000 | 856 | 421 |
+| attitude | 10 | 5 000 | 1 591 | 633 |
+| estimator | 9 | 10 000 | 2 349 | 936 |
+| guidance | 8 | 40 000 | 2 432 | 1 338 |
+| science | 4 | 100 000 | 17 460 | 13 818 |
+| telemetry | 2 | 100 000 | 17 543 | 14 134 |
 
 At 31 and at 8 million instructions a second every round ends before the next one is due as well, by the analysis and in two
-flights each. At 4 million the analysis promises nothing, for no task: it counts 187 % of a processor. In the two flights
+flights each. At 4 million the analysis promises nothing, for no task: it counts 185 % of a processor. In the two flights
 there, science and telemetry were late, everything more urgent was on time, and the lander still landed: with fixed
 priorities, what is less important is late first. The same goes for the neural pilot above.
 
 The bounds are far from tight. The analysis counts 500 instructions for each timer interrupt, also for those of less urgent
-tasks, and 1 300 for the end of each round, both rounded up from [what was measured](../../docs/port.md#costs). Of the 7 600
-instructions it allows the world, only 1 500 are the world's own. And it assumes that the estimator finds the state locked at the
-worst moment each time, by guidance and by telemetry.
+tasks, 1 300 for the end of each round, and 1 400 for the longest time with interrupts off, all rounded up from
+[what was measured](../../docs/port.md#costs). Of the 7 700 instructions it allows the world, only 1 500 are the world's own. And
+it assumes that the estimator finds the state locked at the worst moment each time, by guidance and by telemetry.
 
 ## What to know before believing this
 

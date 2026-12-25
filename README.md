@@ -49,8 +49,9 @@ make check                        # the checks below but check-lander, explore-l
 One decision makes the rest possible. Every entry into the kernel runs to its end with interrupts off, also while the machine is
 idle. So one event is one function call, and between two events the kernel is a plain structure without pointers that can be
 copied, compared and stored. The explorer on the host drives exactly the functions that the trap handler calls. The price is a
-longer wait for whoever is released during a kernel call: with the tasks and locks of the lander up to 1 300 instructions. That is
-part of the analysis. [It grows](docs/port.md#costs) with the timers that end at once and with the locks that a stopped task held.
+longer wait for whoever is released during a kernel call. For the lander, where no task takes a second lock, the longest way tried
+takes 1 350 instructions, and the analysis allows for 1 400. [It grows](docs/port.md#costs) with the timers that end at once and
+with the locks that a stopped task held.
 
 An application is one constant structure that says which memory, locks, semaphores and queues each task may use, and which
 other tasks it may stop. No system call takes a pointer. [docs/port.md](docs/port.md) describes traps, memory protection and

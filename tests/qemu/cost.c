@@ -25,25 +25,33 @@
  *   #: stop of a task with 2 locks for 2 who wait, and 3 timers end
  *   #: a fault of such a task, someone is told, and 3 timers end
  *   #: a fault, the task is started again, and 6 timers end
+ *   #: a fault, the task is started again, 2 who wait for a lock give up, and 3 timers end
+ *   #: a fault, the task is started again, 3 give up, one of them with a lock that another waits for, and 2 timers end
  *   ok   none of them takes longer than it may
  */
 
 #include "test.h"
 
 /* For the analysis: what the release of a task costs those it interrupts; what a round of the lander does after its last look at
- * the clock; and the longest time interrupts are off there. It has seven tasks and two locks, so the last six lines above are the
- * longest ways through the kernel it can take. */
-enum { INTERRUPT = 500, ROUND_END = 1300, LONGEST = 1300 };
+ * the clock; and the longest time interrupts are off there. Of the lines above, those from "sleep" on are the longest ways through
+ * the kernel found for it, with its seven tasks and two locks. In the last but one, the supervisor fails while everyone else wakes,
+ * two of them because they give up waiting for the lock that telemetry has.
+ *
+ * LONGEST leaves out the last one. There guidance waits for a lock while it still has the other one. Its program does not do that,
+ * but radiation can make it. The analysis is for flights without radiation. */
+enum { INTERRUPT = 500, ROUND_END = 1300, LONGEST = 1400, WITH_A_LOCK_TOO_MANY = 1700 };
 
 enum { LOW, EQUAL, FAULTY, RESTARTED, CROWD, OTHERS = 12 };
 enum { TOLD = CROWD - 1 }; /* A semaphore. Those with the number of a task of the crowd are for its orders. */
-enum order { SLEEP, LOCK, TAKE };
+enum order { SLEEP, LOCK, TAKE, GIVE_UP, KEEP_AND_GIVE_UP };
 enum act { CLOCK, FREE_LOCK, GIVE, YIELD, UNLOCK, START, FAULT, FAULT_AND_RESTART, STOP, TIMER, ROUND, FALL_ASLEEP };
 
 static const struct plan {
     enum act act;
-    uint8_t locks, told, timers; /* how many of the crowd wait for a lock, for TOLD, and for their timers */
-    bool during;                 /* these timers end during the call */
+    uint8_t locks, told;     /* how many of the crowd wait for a lock, and for TOLD */
+    uint8_t give_up, timers; /* how many wait for a lock until they give up, and for their timers */
+    bool chain;              /* the least urgent of those who give up has a lock itself, and the most urgent waits for that one */
+    bool during;             /* these timers end during the call, and they give up */
     uint32_t limit;
     const char *what;
 } plans[] = {
@@ -65,6 +73,9 @@ static const struct plan {
     {STOP, .locks = 2, .timers = 3, .during = true, .limit = LONGEST, .what = "stop of a task with 2 locks for 2 who wait, and 3 timers end"},
     {FAULT, .locks = 2, .told = 1, .timers = 3, .during = true, .limit = LONGEST, .what = "a fault of such a task, someone is told, and 3 timers end"},
     {FAULT_AND_RESTART, .timers = 6, .during = true, .limit = LONGEST, .what = "a fault, the task is started again, and 6 timers end"},
+    {FAULT_AND_RESTART, .give_up = 2, .timers = 3, .during = true, .limit = LONGEST, .what = "a fault, the task is started again, 2 who wait for a lock give up, and 3 timers end"},
+    {FAULT_AND_RESTART, .give_up = 3, .chain = true, .timers = 2, .during = true, .limit = WITH_A_LOCK_TOO_MANY,
+     .what = "a fault, the task is started again, 3 give up, one of them with a lock that another waits for, and 2 timers end"},
 };
 
 struct shared {
@@ -129,29 +140,39 @@ static void run_crowd(uint32_t me)
         switch (shared.data.order[me]) {
         case SLEEP: sys_sleep_until(shared.data.timers_end); break;
         case LOCK: sys_lock(object, 5000); break;
+        case KEEP_AND_GIVE_UP:
+            sys_lock(1, ESC_FOREVER);
+            sys_sleep(8); /* the others give up before this one */
+            /* fall through */
+        case GIVE_UP: /* exactly when the others wake: a timeout counts from the next tick on, and this one has just begun */
+            sys_sleep(1);
+            sys_lock(object, shared.data.timers_end - (uint32_t)sys_clock() - 1);
+            break;
         default: sys_take(object, 5000); break;
         }
         stamp();
         if (shared.data.order[me] == LOCK)
             sys_unlock(object);
+        else if (shared.data.order[me] == KEEP_AND_GIVE_UP)
+            sys_unlock(1);
         else if (shared.data.order[me] == SLEEP)
             shared.data.ended = true;
     }
 }
 
 /* Runs at once until it waits. */
-static void tell(uint32_t *next, enum order order, uint32_t object)
+static void tell(uint32_t who, enum order order, uint32_t object)
 {
-    shared.data.order[*next] = (uint8_t)order;
-    shared.data.object[*next] = (uint8_t)object;
-    sys_give((*next)++);
+    shared.data.order[who] = (uint8_t)order;
+    shared.data.object[who] = (uint8_t)object;
+    sys_give(who);
 }
 
 static uint32_t once(const struct plan *p, uint32_t i)
 {
     bool faults = p->act == FAULT || p->act == FAULT_AND_RESTART;
     uint32_t victim = p->act == FAULT_AND_RESTART ? RESTARTED : FAULTY, next = CROWD;
-    shared.data.begin = (uint32_t)sys_clock() + 10 + 2 * (p->locks + p->told + p->timers); /* when all are where they should be */
+    shared.data.begin = (uint32_t)sys_clock() + 10 + 2 * (p->locks + p->told + p->timers) + 5 * p->give_up; /* when all are where they should be */
     shared.data.timers_end = shared.data.begin + (p->act == ROUND ? 5 : 2);
     shared.data.delay = 10 * i;
     shared.data.locks = p->locks;
@@ -160,16 +181,23 @@ static uint32_t once(const struct plan *p, uint32_t i)
     shared.data.start = 0;
     shared.data.ended = false;
 
-    if (p->act == UNLOCK)
+    if (p->act == UNLOCK || p->give_up)
         sys_lock(0, ESC_FOREVER);
     if (p->act == STOP || faults)
-        sys_start(victim, 2);
+        sys_start(victim, p->give_up ? 3 + p->give_up : 2); /* above those whose priority this task inherits */
     for (uint32_t l = 0; l < p->locks; l++)
-        tell(&next, LOCK, l);
+        tell(next++, LOCK, l);
     if (p->told)
-        tell(&next, TAKE, TOLD);
+        tell(next++, TAKE, TOLD);
+    if (p->chain)
+        tell(next, KEEP_AND_GIVE_UP, 0);
+    for (uint32_t g = p->give_up; g-- > p->chain;) { /* the most urgent first, so this task loses priority each time one gives up */
+        tell(next + g, GIVE_UP, p->chain && g == p->give_up - 1u);
+        sys_sleep(3);
+    }
+    next += p->give_up;
     for (uint32_t t = 0; t < p->timers; t++)
-        tell(&next, SLEEP, 0);
+        tell(next++, SLEEP, 0);
 
     if (faults) {
         while (shared.data.start == 0)
@@ -204,11 +232,11 @@ static uint32_t once(const struct plan *p, uint32_t i)
     stamp();
     uint32_t took = shared.data.end - shared.data.start;
 
-    if (p->act == FREE_LOCK)
-        sys_unlock(0);
     if (p->act == START)
         sys_stop(FAULTY);
-    sys_sleep(6); /* until all have what they wait for */
+    sys_sleep(6); /* until all have what they wait for, or have given up */
+    if (p->act == FREE_LOCK || p->give_up)
+        sys_unlock(0);
     return took;
 }
 
