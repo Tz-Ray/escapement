@@ -73,33 +73,61 @@ class Blocking(unittest.TestCase):
 
 
 class AgainstSimulation(unittest.TestCase):
-    """Runs small task sets step by step from the worst moment, all released together, and compares. No published numbers needed."""
+    """Runs small task sets step by step and compares. No published numbers needed. Each release costs an interrupt, whoever runs."""
 
     def test_equal_to_a_simulation(self):
+        """From the worst moment, all released together."""
         rng = random.Random(1)
         compared = 0
         for _ in range(400):
-            tasks = [Task(f"t{i}", 9 - i, p := rng.randint(4, 30), rng.randint(1, max(1, p // 3))) for i in range(rng.randint(1, 4))]
+            tasks, interrupt = some_tasks(rng), rng.randint(0, 2)
             for task in tasks:
-                bound, seen = response(task, tasks), simulate(task, tasks)
-                self.assertEqual(bound, seen if seen <= task.deadline else None, tasks)
+                bound, seen = response(task, tasks, interrupt=interrupt), simulate(task, tasks, interrupt)
+                self.assertEqual(bound, seen if seen <= task.deadline else None, (tasks, interrupt))
                 compared += bound is not None
         self.assertGreater(compared, 500)
 
+    def test_never_longer_from_another_moment(self):
+        rng = random.Random(2)
+        compared = 0
+        for _ in range(400):
+            tasks, interrupt = some_tasks(rng), rng.randint(0, 2)
+            begin = {t.name: rng.randrange(t.period) for t in tasks}
+            for task in tasks:
+                bound = response(task, tasks, interrupt=interrupt)
+                if bound is not None:
+                    self.assertLessEqual(simulate(task, tasks, interrupt, begin, jobs=20), bound, (tasks, interrupt, begin))
+                    compared += 1
+        self.assertGreater(compared, 500)
 
-def simulate(task, tasks):
-    """When the first job of a task is finished if everyone starts at 0."""
+
+def some_tasks(rng):
+    return [Task(f"t{i}", 9 - i, p := rng.randint(4, 30), rng.randint(1, max(1, p // 3))) for i in range(rng.randint(1, 4))]
+
+
+def simulate(task, tasks, interrupt=0, begin=None, jobs=1):
+    """The longest that the first jobs of a task take, if each task starts when `begin` says, by default all at 0."""
+    begin = begin or {t.name: 0 for t in tasks}
     left = {t.name: 0 for t in tasks}
+    kernel, released, longest = 0, [], 0
     for now in itertools.count():
         for t in tasks:
-            if now % t.period == 0 and (t is not task or now == 0):
+            if now >= begin[t.name] and (now - begin[t.name]) % t.period == 0 and not (t is task and len(released) == jobs):
                 left[t.name] += t.cost
+                kernel += interrupt
+                if t is task:
+                    released.append(now)
         running = next((t for t in tasks if left[t.name] > 0), None)
-        if running is None or now > 10_000:
+        if now > 1000:
             return now
-        left[running.name] -= 1
-        if running is task and left[task.name] == 0:
-            return now + 1
+        if kernel > 0:
+            kernel -= 1
+        elif running is not None:
+            left[running.name] -= 1
+            if running is task and left[task.name] == 0:
+                longest = max(longest, now + 1 - released[-1])
+                if len(released) == jobs:
+                    return longest
 
 
 class Files(unittest.TestCase):
@@ -109,9 +137,16 @@ class Files(unittest.TestCase):
         self.assertEqual([response(t, tasks, **costs) for t in tasks], [19, 39])
 
     def test_refuses_nonsense(self):
-        for bad in ({"cost": 0}, {"cost": 1.5}, {"period": 0}, {"deadline": 200}, {"sections": {"x": 11}}, {"priority": -1}):
+        good = {"name": "a", "priority": 1, "period": 100, "cost": 10}
+        for bad in (
+            {"cost": 0}, {"cost": 1.5}, {"cost": True}, {"period": 0}, {"deadline": 200}, {"priority": -1}, {"blocking": -300}, {"blocking": "x"},
+            {"sections": {"x": 11}}, {"sections": {"x": -1}}, {"sections": {"x": "1"}}, {"sections": 5},
+        ):
             with self.assertRaises(ValueError, msg=str(bad)):
-                Task(**{"name": "a", "priority": 1, "period": 100, "cost": 10, **bad})
+                Task(**good | bad)
+        for bad in ({"switch": -300}, {"switch": 0.5}, {"interrupt": {"cost": -5000}}, {"interrupt": 5}, {"not_preemptible": "x"}):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                read(json.dumps({"tasks": [good]} | bad))
 
 
 if __name__ == "__main__":

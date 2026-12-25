@@ -121,6 +121,7 @@ check-stack: images
 
 check-qemu: images
 	python3 tests/qemu/run.py --build $(BUILD)
+	python3 tests/bound.py --build $(BUILD)
 
 check-conformance: images $(BUILD)/host/conformance
 	python3 tests/conformance/run.py --build $(BUILD)
