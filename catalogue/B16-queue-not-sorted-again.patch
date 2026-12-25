@@ -4,6 +4,7 @@ The owner of a lock waits for a semaphore, behind another task. It inherits a hi
 still served first.
 
 Source: https://www.csa.iisc.ac.in/~deepakd/FreeRTOS/bugs/bugs.pdf
+Original: reported in 2014 after a proof, and still so in version 11.3.3 according to [its source](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/V11.3.3/tasks.c#L6766)
 Explore: tasks=3 locks=1 semaphores=1 -- --timeouts ever
 
 --- a/kernel/escapement.c

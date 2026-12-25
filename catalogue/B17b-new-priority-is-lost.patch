@@ -3,6 +3,7 @@ A priority set during a boost is forgotten (Zephyr)
 The owner of a lock is boosted while its own priority is changed. After the release it has its old one again.
 
 Source: https://github.com/zephyrproject-rtos/zephyr/issues/3814
+Original: a limit: closed as out of scope, with a warning in the documentation ([issue](https://github.com/zephyrproject-rtos/zephyr/issues/3814))
 Explore: tasks=3 locks=1 -- --timeouts ever --set 1,2,3
 
 --- a/kernel/escapement.c

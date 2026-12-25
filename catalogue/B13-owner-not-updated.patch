@@ -4,6 +4,7 @@ A lock goes straight to the first waiter, but the owner field is not updated. Th
 task.
 
 Source: https://github.com/RIOT-OS/RIOT/issues/21268
+Original: open, reported without an answer ([issue](https://github.com/RIOT-OS/RIOT/issues/21268))
 Explore: tasks=3 locks=2 -- --timeouts 1,ever
 
 --- a/kernel/escapement.c

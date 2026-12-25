@@ -1,9 +1,11 @@
 No inheritance at all (VxWorks on Mars Pathfinder, 1997)
 
-A mutex inside select() had been created without the inheritance option. A task of medium priority kept its owner from
-running, the most urgent task waited, and the spacecraft reset itself.
+A mutex inside select() had been created without the inheritance option. Tasks of medium priority kept its owner from
+running, and the task that distributes data waited for it. The most urgent task found that work unfinished and reset the
+spacecraft.
 
 Source: https://www.cs.unc.edu/~anderson/teach/comp790/papers/mars_pathfinder_long_version.html
+Original: a setting: the option was there, but select() did not use it
 Explore: tasks=3 locks=1 -- --timeouts ever
 
 --- a/kernel/escapement.c

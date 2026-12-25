@@ -4,6 +4,7 @@ A task gives back the lock that others wanted, but keeps their priority because 
 wants.
 
 Source: https://github.com/FreeRTOS/FreeRTOS/issues/1168, https://lists.rtems.org/pipermail/bugs/2015-September/006134.html
+Original: FreeRTOS: a simplification, described in [its book](https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/pull/88). RTEMS: changed in 2016 ([message](https://lists.rtems.org/pipermail/bugs/2016-September/021631.html))
 Explore: tasks=4 locks=2 -- --timeouts ever
 
 --- a/kernel/escapement.c

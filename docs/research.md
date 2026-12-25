@@ -47,8 +47,9 @@ lower is more urgent.
 
 Fixed by keeping a list of held mutexes per thread and recomputing from the
 waiters of every lock still held.
-<https://github.com/zephyrproject-rtos/zephyr/issues/47942>,
-<https://github.com/zephyrproject-rtos/zephyr/pull/113440>
+<https://github.com/zephyrproject-rtos/zephyr/pull/113440>. An older issue speaks
+of priorities and several mutexes in general, but not of this fault:
+<https://github.com/zephyrproject-rtos/zephyr/issues/47942>
 
 **B3. Same fault in RTEMS, found by model checking.** L takes m0 then m1; H
 blocks on m0 and boosts L; M becomes ready; L releases m1 and returns to its
@@ -83,8 +84,8 @@ only for non-nested use. Figure 27 of
 <https://brightfu.github.io/research/certiucos/paper-tr.pdf>
 
 **B7. ThreadX does not propagate past the first owner by default.** Chain
-inheritance was offered as an opt-in setting.
-<https://github.com/eclipse-threadx/threadx/pull/808> (merge status **[unverified]**)
+inheritance is an opt-in setting, merged 2026-11-25.
+<https://github.com/eclipse-threadx/threadx/pull/808>
 
 ### 1.4 Timeouts on lock waits
 
@@ -94,8 +95,8 @@ inheritance was offered as an opt-in setting.
 2. H times out (or is aborted or deleted).
 3. L keeps H's priority until it releases M.
 
-ThreadX: <https://github.com/eclipse-threadx/threadx/pull/807> (merge status
-**[unverified]**). FreeRTOS improved this after V9:
+ThreadX: <https://github.com/eclipse-threadx/threadx/pull/807>, merged
+2026-11-24. FreeRTOS improved this after V9:
 <https://raw.githubusercontent.com/FreeRTOS/FreeRTOS-Kernel/main/History.txt>.
 Zephyr had a variant where the owner was lowered only once the *waiter* ran
 again; if it could not run, the owner stayed boosted. The fix lowers the owner
@@ -178,7 +179,8 @@ Current source still changes the key without re-inserting **[inferred from code]
 
 **B17. Base-priority change lost or boost lost (Zephyr).** A holds a mutex and is
 boosted by B; C sets A's priority to X; A unlocks and returns to the *old*
-priority. <https://github.com/zephyrproject-rtos/zephyr/issues/3814>. A later
+priority. Closed as out of scope, because the documentation warns of it:
+<https://github.com/zephyrproject-rtos/zephyr/issues/3814>. A later
 open change addresses set-priority overwriting the boost:
 <https://github.com/zephyrproject-rtos/zephyr/pull/125724>
 
@@ -353,8 +355,7 @@ qemu-system-riscv64 -M virt -smp 1 -m 128M -bios none \
   -icount shift=0,sleep=off -kernel kernel.elf
 ```
 
-Use `qemu-system-riscv32` for 32-bit. The options come from the QEMU docs, but
-this exact combination has **not been run**.
+Use `qemu-system-riscv32` for 32-bit. `tests/machine.py` starts it like this.
 
 ### 3.6 PMP
 
@@ -529,6 +530,11 @@ Per-job queue costs are discussed in <https://www.math.unipd.it/~tullio/RTS/2011
 **Longest interrupt-off section.** Add it to B, with two context switches per job:
 <https://my.eng.utah.edu/~cs5785/slides-f10/24-1up.pdf>
 
+**Timer interrupts of less urgent tasks.** Not in these formulas. This kernel sets
+a timer for whoever wakes next, so a less urgent task interrupts a more urgent one
+for a moment each time it is released. `analysis/response.py` adds that
+**[inferred]**, and `tests/bound.py` shows that it is needed.
+
 **Caution.** The inheritance bound counts each critical section once and assumes
 outermost sections **[inferred]**. With nested locks, compute transitive blocking
 explicitly or forbid nesting in analysed task sets.
@@ -653,8 +659,9 @@ The second is probably the most useful to other people and the easiest to defend
 
 ## 8. Toolchain on Ubuntu 24.04 without root
 
-Nothing here has been downloaded or run, except the compile check marked below.
-Sizes and hashes were read from release data on 2026-12-23.
+`tools/fetch.sh` fetches the recommended emulator and linker, checks their hashes,
+and every image and test here uses them. The alternatives were not downloaded or
+run. Sizes and hashes were read from release data on 2026-12-23.
 
 ### Recommended route
 
@@ -670,7 +677,7 @@ dpkg -x lld-18_*.deb tools/lld   # unpack into the project
 ```
 
 `lld-18` depends on `libllvm18` (package index), which an installed clang 18
-already brings in. Running it from an unpacked directory is **[unverified]**.
+already brings in. It runs from an unpacked directory.
 Freestanding builds get no `libgcc`, so supply `memcpy` and `memset`, and avoid
 64-bit division on RV32 **[inferred]**.
 
@@ -704,10 +711,8 @@ Freestanding builds get no `libgcc`, so supply `memcpy` and `memset`, and avoid
 
 ## 9. Open points
 
-- Merge status of the ThreadX changes in B7 and B8.
 - Exact interleaving behind the NuttX fix.
 - Details of the DEOS result, from the paper itself.
 - Rows 11 and 12 of example E6 against a page image of the paper.
-- The suggested QEMU command line and the unpacked `lld`, neither yet run.
 - Whether the two inferred RIOT faults in B13 are real. Test before reporting
   them upstream.

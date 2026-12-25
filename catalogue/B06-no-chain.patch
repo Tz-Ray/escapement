@@ -3,6 +3,7 @@ Only the direct owner is boosted (uC/OS-II, ThreadX by default)
 The owner of a lock waits for another lock itself. It inherits the priority, but the task it waits for does not.
 
 Source: https://brightfu.github.io/research/certiucos/paper-tr.pdf, https://github.com/eclipse-threadx/threadx/pull/808
+Original: ThreadX: still so by default, with chains as an option since 2026 ([pull request](https://github.com/eclipse-threadx/threadx/pull/808)). uC/OS-II: found by others in a proof ([paper, section 5](https://brightfu.github.io/research/certiucos/paper-tr.pdf))
 Explore: tasks=4 locks=2 -- --timeouts ever
 
 --- a/kernel/escapement.c

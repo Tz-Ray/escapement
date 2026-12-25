@@ -1,8 +1,10 @@
-Of tasks with the same priority, the newest runs first (FreeRTOS)
+Of tasks with the same priority, the newest runs first (FreeRTOS, when the scheduler starts)
 
-Tasks of equal priority should run in the order in which they became ready.
+Tasks of equal priority should run in the order in which they became ready. FreeRTOS begins with the one created last. This patch
+does the same at every start of a task.
 
 Source: https://www.csa.iisc.ac.in/~deepakd/FreeRTOS/bugs/bugs.pdf
+Original: only when the scheduler starts: reported in 2014 after a proof, and still so in version 11.3.3 according to [its source](https://github.com/FreeRTOS/FreeRTOS-Kernel/blob/V11.3.3/tasks.c#L2073)
 Explore: tasks=3 locks=1 -- --priorities 1,1,1
 
 --- a/kernel/escapement.c

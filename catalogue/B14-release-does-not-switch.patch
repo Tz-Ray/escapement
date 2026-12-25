@@ -4,6 +4,7 @@ The first waiter gets the lock and becomes ready. The task that released it runs
 switch.
 
 Source: https://github.com/zephyrproject-rtos/zephyr/issues/20802
+Original: fixed in 2019 ([pull request](https://github.com/zephyrproject-rtos/zephyr/pull/20919))
 Explore: tasks=3 locks=2 -- --timeouts 1,ever
 
 --- a/kernel/escapement.c

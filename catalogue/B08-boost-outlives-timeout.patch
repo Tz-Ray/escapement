@@ -4,6 +4,7 @@ A task waits for a lock with a timeout and boosts the owner. The time runs out, 
 it releases the lock.
 
 Source: https://github.com/eclipse-threadx/threadx/pull/807, https://github.com/zephyrproject-rtos/zephyr/commit/2f036e965a8340eadbaddbfa750aa904eeefa916
+Original: fixed in 2026 in ThreadX ([pull request](https://github.com/eclipse-threadx/threadx/pull/807)) and Zephyr ([commit](https://github.com/zephyrproject-rtos/zephyr/commit/2f036e965a8340eadbaddbfa750aa904eeefa916)). FreeRTOS: only with several mutexes, described in [its book](https://github.com/FreeRTOS/FreeRTOS-Kernel-Book/pull/88)
 Explore: tasks=3 locks=2 -- --timeouts 1,ever
 
 --- a/kernel/escapement.c

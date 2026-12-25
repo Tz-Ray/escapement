@@ -4,6 +4,7 @@ The owner of a lock is boosted. Another task sets its priority, and the boost is
 there.
 
 Source: https://github.com/zephyrproject-rtos/zephyr/pull/125724
+Original: open, a fix is proposed ([pull request](https://github.com/zephyrproject-rtos/zephyr/pull/125724))
 Explore: tasks=3 locks=1 -- --timeouts ever --set 1,2,3
 
 --- a/kernel/escapement.c

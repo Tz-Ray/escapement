@@ -32,6 +32,11 @@ def build(kernel, sizes, out):
     return ["--limit", "1" if given["semaphores"] else "0", "--length", "1" if given["queues"] else "none"]
 
 
+def original(text):
+    """What a patch says about the kernel it takes its bug from: a bug that was fixed, or a limit that is described."""
+    return re.search(r"^Original: (.*)$", text, re.M)[1]
+
+
 def look(patch, directory):
     text = patch.read_text()
     title = text.split("\n", 1)[0]
@@ -48,7 +53,7 @@ def look(patch, directory):
         if run.returncode not in (0, 1) or (run.returncode == 1) != bool(found):
             sys.exit(f"{patch.stem}: the explorer failed\n{run.stdout}{run.stderr}")
         results.append((int(found[1]), found[2].rstrip()) if found else None)
-    return patch.stem, title, results
+    return patch.stem, title, original(text), results
 
 
 def main():
@@ -61,12 +66,12 @@ def main():
     missed = 0
     with tempfile.TemporaryDirectory() as directory, ThreadPoolExecutor(3) as pool:
         if args.table:
-            print("| Bug | Found with the specification | Found with the properties alone |\n|---|---|---|")
-        for name, title, (full, alone) in pool.map(lambda p: look(p, directory), patches):
+            print("| Bug | In the original | Found with the specification | Found with the properties alone |\n|---|---|---|---|")
+        for name, title, there, (full, alone) in pool.map(lambda p: look(p, directory), patches):
             missed += full is None or (alone is None and name not in ONLY_SPECIFICATION)
             says = [f"after {r[0]} events: {r[1].splitlines()[-1].strip()}" if r else "not found" for r in (full, alone)]
             if args.table:
-                print(f"| [{title}]({name}.patch) | {says[0]} | {says[1]} |")
+                print(f"| [{title}]({name}.patch) | {there} | {says[0]} | {says[1]} |")
             else:
                 print(f"{name}\n    specification  {says[0]}\n    properties     {says[1]}")
             if args.verbose:

@@ -3,7 +3,8 @@ Releasing one lock drops the boost that another one still needs (Zephyr, and an 
 A task holds two locks and inherits through the first. When it releases the second it falls back to its own priority,
 although someone still waits for the first.
 
-Source: https://github.com/zephyrproject-rtos/zephyr/issues/47942, https://people.kth.se/~artho/papers/gadia-2016.pdf
+Source: https://github.com/zephyrproject-rtos/zephyr/pull/113440, https://people.kth.se/~artho/papers/gadia-2016.pdf
+Original: fixed in Zephyr in 2026 ([pull request](https://github.com/zephyrproject-rtos/zephyr/pull/113440))
 Explore: tasks=4 locks=2 -- --timeouts ever
 
 --- a/kernel/escapement.c

@@ -3,6 +3,7 @@ A chain is raised but not lowered again (Zephyr, 2026)
 When a waiter at the end of a chain gives up, the first owner is lowered. The owners behind it keep the priority.
 
 Source: https://github.com/zephyrproject-rtos/zephyr/pull/120716
+Original: open, a fix is proposed ([pull request](https://github.com/zephyrproject-rtos/zephyr/pull/120716))
 Explore: tasks=4 locks=2 -- --timeouts 1,ever
 
 --- a/kernel/escapement.c
