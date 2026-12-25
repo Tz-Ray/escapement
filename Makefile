@@ -81,7 +81,8 @@ $(BUILD)/host/conformance: tests/conformance/host.cpp tests/conformance/script.h
 	$(CC) -std=c11 -O2 $(WARNINGS) $(SMALL) -c kernel/escapement.c -o $@.o
 	$(CXX) -std=c++20 -O2 -Wall -Wextra -Werror $(SMALL) $< $@.o -o $@ -pthread
 
-# Three tasks, two locks and a semaphore, with everything they can do: more than 700 000 states.
+# Three tasks and two locks, with everything they can do; and either a semaphore or a queue, which is of length 1 or 0. With both,
+# or with longer queues, there would be many more states.
 EXPLORED = -DESC_TASKS=3 -DESC_LOCKS=2 -DESC_SEMAPHORES=1 -DESC_QUEUES=1 -DESC_QUEUE_LENGTH=1 -DESC_PRIORITIES=6
 
 $(BUILD)/host/explore: check/explore.cpp check/spec.hpp check/view.hpp kernel/escapement.c kernel/escapement.h Makefile
@@ -103,7 +104,9 @@ check-analysis:
 	python3 -m unittest discover -q -s analysis -p 'test_*.py'
 
 check-explorer: $(BUILD)/host/explore
-	$< --limit 1 --length 0 --timeouts 0,1,ever --set 1,2,3 --stop --sleep --yield
+	$< --limit 1 --length none --timeouts 0,1,ever --set 1,2,3 --stop --sleep --yield
+	$< --limit 0 --length 1 --timeouts 0,1,ever --set 1,2,3 --stop --sleep --yield
+	$< --limit 0 --length 0 --timeouts 0,1,ever --set 1,2,3 --stop --sleep --yield
 
 # Four tasks and three locks: 29 779 440 states. Takes 3.5 GB of memory and half an hour or more.
 explore-large: LARGE = -DESC_TASKS=4 -DESC_LOCKS=3 -DESC_SEMAPHORES=1 -DESC_QUEUES=1 -DESC_QUEUE_LENGTH=1 -DESC_PRIORITIES=6
@@ -111,7 +114,7 @@ explore-large:
 	@mkdir -p $(BUILD)/host
 	$(CC) -std=c11 -O2 $(WARNINGS) $(LARGE) -c kernel/escapement.c -o $(BUILD)/host/explore-large.o
 	$(CXX) -std=c++20 -O2 -Wall -Wextra $(LARGE) check/explore.cpp $(BUILD)/host/explore-large.o -o $(BUILD)/host/explore-large -pthread
-	$(BUILD)/host/explore-large --limit 0 --length 0 --timeouts 0,1,ever --set 1,2,4 --stop --most 40000000
+	$(BUILD)/host/explore-large --limit 0 --length none --timeouts 0,1,ever --set 1,2,4 --stop --most 40000000
 
 check-catalogue:
 	python3 catalogue/run.py
@@ -137,7 +140,7 @@ check-lander: lander
 mutants: all
 	python3 tests/mutants.py
 
-# Takes an hour or so: 371 small changes to the kernel, each of which edges.c or the explorer has to notice.
+# Takes an hour or so: 383 small changes to the kernel, each of which edges.c or the explorer has to notice.
 mutants-kernel:
 	python3 check/mutate.py
 

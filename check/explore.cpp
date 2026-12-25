@@ -31,7 +31,7 @@ struct Options {
     std::vector<int> timeouts{0, 1, 255};  // 0: do not wait, 255: wait for ever
     std::vector<int> set;                  // priorities a task may be given; empty: never
     bool stop = false, interrupts = false, yield = false, sleep = false;
-    int limit = 1, length = 1;             // of semaphores and queues
+    int limit = 1, length = 1;             // of semaphores, 0: there are none; and of queues, None: there are none
     std::uint64_t most = 400'000'000;      // states
     unsigned threads = std::max(1u, std::thread::hardware_concurrency() / 2);
     std::string trace;
@@ -61,8 +61,7 @@ std::vector<Event> events(const esc_kernel &k, const Options &o) {
             if (k.semaphore[s].count > 0) add(Kind::Take, s, 0, 0);
             else for (int t : o.timeouts) add(Kind::Take, s, 0, t);
         }
-        for (int q = 0; q < Queues; q++) {
-            if (k.queue[q].length == 0) continue;
+        for (int q = 0; q < Queues && o.length != None; q++) {
             for (int t : o.timeouts) {
                 for (int m : {1, 2}) add(Kind::Send, q, m, t);
                 add(Kind::Receive, q, 0, t);
@@ -270,7 +269,7 @@ esc_kernel initial(const Options &o) {
     esc_kernel k;
     esc_init(&k);
     for (int s = 0; s < Semaphores && o.limit > 0; s++) esc_semaphore_init(&k, s, 0, o.limit);
-    for (int q = 0; q < Queues && o.length > 0; q++) esc_queue_init(&k, q, o.length);
+    for (int q = 0; q < Queues && o.length != None; q++) esc_queue_init(&k, q, o.length);
     return k;
 }
 
@@ -444,7 +443,10 @@ int main(int argc, char **argv) {
         else if (a == "--yield") o.yield = true;
         else if (a == "--sleep") o.sleep = true;
         else if (a == "--limit") o.limit = std::stoi(value());
-        else if (a == "--length") o.length = std::stoi(value());
+        else if (a == "--length") {
+            std::string length = value();
+            o.length = length == "none" ? None : std::stoi(length); // of length 0 they hand messages from task to task
+        }
         else if (a == "--most") o.most = std::stoull(value());
         else if (a == "--threads") o.threads = unsigned(std::stoi(value()));
         else if (a == "--trace") o.trace = value();
@@ -459,6 +461,7 @@ int main(int argc, char **argv) {
         std::cerr << "--priorities needs " << Tasks << " numbers below " << Priorities << "\n";
         return 2;
     }
-    std::printf("%d tasks, %d locks, %d semaphores, %d queues\n", Tasks, Locks, o.limit ? Semaphores : 0, o.length ? Queues : 0);
+    std::printf("%d tasks, %d locks, %d semaphores, %d queues", Tasks, Locks, o.limit ? Semaphores : 0, o.length != None ? Queues : 0);
+    std::printf(o.length != None ? " of length %d\n" : "\n", o.length);
     return explore(o);
 }

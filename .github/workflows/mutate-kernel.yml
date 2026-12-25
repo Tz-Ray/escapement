@@ -1,6 +1,6 @@
 name: mutate-kernel
 
-# Changes the kernel in 371 small ways, one at a time, and expects the checks to notice. Started by hand, because it takes long.
+# Changes the kernel in 383 small ways, one at a time, and expects the checks to notice. Started by hand, because it takes long.
 on:
   workflow_dispatch:
 

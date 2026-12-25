@@ -29,7 +29,7 @@ def build(kernel, sizes, out):
     flags = [f"-DESC_{name.upper()}={max(1, n)}" for name, n in given.items()] + ["-DESC_QUEUE_LENGTH=2", "-DESC_PRIORITIES=6"]
     subprocess.run(["cc", "-std=c11", "-O2", *flags, "-c", kernel, "-o", f"{out}.o"], check=True)
     subprocess.run(["c++", "-std=c++20", "-O2", *flags, ROOT / "check/explore.cpp", f"{out}.o", "-o", out, "-pthread"], check=True)
-    return ["--limit", "1" if given["semaphores"] else "0", "--length", "1" if given["queues"] else "0"]
+    return ["--limit", "1" if given["semaphores"] else "0", "--length", "1" if given["queues"] else "none"]
 
 
 def look(patch, directory):

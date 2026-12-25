@@ -62,7 +62,8 @@ def host(build, *args, given=""):
 
 
 def walk(build, seed, events):
-    return Script(f"walk {seed}", host(build, "walk", seed, events, 2, 3), 2, 3)
+    length = 3 if seed % 5 else 0  # queues of length 0 hand messages from task to task
+    return Script(f"walk {seed}", host(build, "walk", seed, events, 2, length), 2, length)
 
 
 def trace(path):
